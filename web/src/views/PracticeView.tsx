@@ -308,7 +308,7 @@ export default function PracticeView() {
       <section className="practice-setup-hero">
         <div>
           <div className="eyebrow">Entrenamiento libre</div>
-          <h1>Práctica <span className="gradient-text">rápida</span></h1>
+          <h1>Chequeo <span className="gradient-text">rápido</span></h1>
           <p>
             Diez preguntas, corrección inmediata y explicación en cada respuesta. Elegí el foco:
             mezcla total, un mundo específico o tus propios errores.

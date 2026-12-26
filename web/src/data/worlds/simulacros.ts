@@ -167,7 +167,7 @@ export const simulacros: World = {
       id: 'simulacros-repaso',
       worldId: 'simulacros',
       title: 'Repaso de errores frecuentes',
-      tagline: 'Los diez errores que más puntos cuestan.',
+      tagline: 'Los once errores que más puntos cuestan.',
       minutes: 20,
       xp: 100,
       concepts: ['Signos', 'Distributiva', 'Dominio', 'Inecuaciones', 'Factoreo'],

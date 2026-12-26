@@ -6,45 +6,35 @@ import {
   type SymbolGroup
 } from '../../data/symbols';
 import { MATH_DICTIONARY, searchDictionary } from '../../data/mathDictionary';
-import { askTutorAI, evaluateMathExpression } from '../../lib/tutorAi';
+import type { Scene3DKind } from '../labs/scene3dConfig';
+import type { TutorContext } from '../../lib/tutorAi';
+import MathTutorChat from '../MathTutorChat';
 import Icon from './Icon';
-import RichText, { FormulaCard } from './RichText';
 
-export type AssistantTab = 'dictionary' | 'symbols' | 'tutor';
+export type AssistantTab = 'tutor' | 'dictionary' | 'symbols';
 
 interface SymbolsDrawerProps {
   open: boolean;
   initialTab?: AssistantTab;
+  scene?: Scene3DKind;
+  context?: TutorContext;
+  externalPrompt?: { id: number; text: string } | null;
   onClose: () => void;
 }
 
-interface MiniMsg {
-  id: string;
-  role: 'user' | 'tutor';
-  text: string;
-  formula?: string;
-}
-
 const GROUPS: SymbolGroup[] = ['conjuntos', 'logica', 'orden'];
-const QUICK_WHY = [
-  '¿Por qué existen los negativos?',
-  '¿Por qué se invierte el signo en inecuaciones?',
-  '¿Cómo diferencio seno, coseno y tangente?',
-  '¿Por qué no se puede dividir por cero?'
-];
 
-export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose }: SymbolsDrawerProps) {
+export default function SymbolsDrawer({
+  open,
+  initialTab = 'tutor',
+  scene = 'righttriangle3d',
+  context,
+  externalPrompt = null,
+  onClose
+}: SymbolsDrawerProps) {
   const [tab, setTab] = useState<AssistantTab>(initialTab);
   const [query, setQuery] = useState('');
-  const [question, setQuestion] = useState('');
-  const [messages, setMessages] = useState<MiniMsg[]>([
-    {
-      id: 'init',
-      role: 'tutor',
-      text: 'Preguntame cualquier **¿por qué?** del cursillo o escribime una cuenta (ej. `3/4 + 1/2` o `sqrt(144)`). Te guío sin hacer la tarea por vos.'
-    }
-  ]);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (open) setTab(initialTab);
@@ -56,56 +46,15 @@ export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 40);
+    const timer = tab !== 'tutor' ? window.setTimeout(() => searchRef.current?.focus(), 40) : null;
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      window.clearTimeout(timer);
+      if (timer) window.clearTimeout(timer);
     };
   }, [open, tab, onClose]);
 
   const filteredSymbols = useMemo(() => searchSymbols(query), [query]);
   const filteredDict = useMemo(() => searchDictionary(query), [query]);
-
-  const sendMiniQuestion = (preset?: string) => {
-    const text = (preset ?? question).trim();
-    if (!text) return;
-
-    const lower = text.toLowerCase();
-    let reply: string;
-    let formula: string | undefined;
-
-    if (lower.includes('negativ')) {
-      reply =
-        'Los enteros negativos (ℤ) existen porque en los naturales ℕ no podés resolver restas como **3 − 5** ni medir deudas o temperaturas bajo cero. Por eso el eje Y sube un nivel: ℤ incluye a ℕ y resuelve esas restas.';
-      formula = '3 - 5 = -2 \\in \\mathbb{Z} \\quad (\\text{pero } -2 \\notin \\mathbb{N})';
-    } else if (lower.includes('dividir por cero') || lower.includes('dividir por 0')) {
-      reply =
-        'Si existiera un número $k = a/0$, entonces $k \\cdot 0 = a$. Pero cualquier número multiplicado por $0$ da $0$, nunca un $a \\ne 0$. Por eso dividir por cero rompe las reglas del álgebra.';
-      formula = 'a \\div 0 \\text{ no existe en } \\mathbb{R}';
-    } else if (lower.includes('invierte') && (lower.includes('signo') || lower.includes('inecuac'))) {
-      reply =
-        'En la recta, $2 < 5$. Si multiplicás ambos lados por $-1$, obtenés $-2$ y $-5$: en la recta $-2$ queda a la derecha de $-5$, o sea $-2 > -5$. Multiplicar por un negativo espeja la recta.';
-      formula = '2 < 5 \\;\\Longrightarrow\\; -2 > -5';
-    } else {
-      const evaluated = evaluateMathExpression(text);
-      if (evaluated !== null && /^[\d\s+\-*/^().,a-zA-Z]+$/.test(text) && /\d/.test(text)) {
-        const clean = Number.isInteger(evaluated) ? evaluated : Number(evaluated.toFixed(5));
-        reply = `Verifiqué tu cuenta: **${text} = ${clean}**. Comprobá si cada signo y paréntesis coincide con tu planteo.`;
-        formula = `${text} = ${clean}`;
-      } else {
-        const ai = askTutorAI(text, 'sets3d');
-        reply = ai.reply;
-        formula = ai.formula;
-      }
-    }
-
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: 'user', text },
-      { id: `t-${Date.now() + 1}`, role: 'tutor', text: reply, formula }
-    ]);
-    if (!preset) setQuestion('');
-  };
 
   if (!open) return null;
 
@@ -126,7 +75,7 @@ export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose
         <div className="symbols-drawer-head">
           <div>
             <span className="eyebrow">Asistente Académico · RatioPrima</span>
-            <h2 id="symbols-drawer-title">Diccionario, Símbolos &amp; Tutor</h2>
+            <h2 id="symbols-drawer-title">Chat Matemático &amp; Diccionario</h2>
           </div>
           <button
             type="button"
@@ -140,6 +89,15 @@ export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose
         </div>
 
         <div className="drawer-tabs" role="tablist" aria-label="Secciones del asistente">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'tutor'}
+            className={`drawer-tab ${tab === 'tutor' ? 'active' : ''}`}
+            onClick={() => setTab('tutor')}
+          >
+            <Icon name="brain" size={14} /> Chat Matemático
+          </button>
           <button
             type="button"
             role="tab"
@@ -158,21 +116,12 @@ export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose
           >
             <span aria-hidden="true">∈</span> Símbolos
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'tutor'}
-            className={`drawer-tab ${tab === 'tutor' ? 'active' : ''}`}
-            onClick={() => setTab('tutor')}
-          >
-            <Icon name="brain" size={14} /> Preguntá
-          </button>
         </div>
 
         {tab !== 'tutor' ? (
           <div className="symbols-search-wrap">
             <input
-              ref={inputRef}
+              ref={searchRef}
               type="search"
               className="symbols-search"
               value={query}
@@ -189,6 +138,18 @@ export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose
                 ? `${filteredDict.length}/${MATH_DICTIONARY.length}`
                 : `${filteredSymbols.length}/${MATH_SYMBOLS.length}`}
             </span>
+          </div>
+        ) : null}
+
+        {tab === 'tutor' ? (
+          <div className="mini-tutor-wrap">
+            <MathTutorChat
+              activeScene={scene}
+              context={context}
+              externalPrompt={externalPrompt}
+              compact
+              autoFocus
+            />
           </div>
         ) : null}
 
@@ -254,55 +215,6 @@ export default function SymbolsDrawer({ open, initialTab = 'dictionary', onClose
                 );
               })
             )}
-          </div>
-        ) : null}
-
-        {tab === 'tutor' ? (
-          <div className="mini-tutor-wrap">
-            <div className="symbols-list">
-              {messages.map((m) => (
-                <article key={m.id} className={`tutor-bubble ${m.role}`}>
-                  <div className="tutor-bubble-head">
-                    <strong>{m.role === 'tutor' ? 'Tutor local' : 'Vos'}</strong>
-                  </div>
-                  <div className="tutor-bubble-body">
-                    <RichText text={m.text} />
-                  </div>
-                  {m.formula ? (
-                    <div className="tutor-bubble-formula">
-                      <FormulaCard formula={m.formula} />
-                    </div>
-                  ) : null}
-                </article>
-              ))}
-            </div>
-            <div className="tutor-quick-row">
-              {QUICK_WHY.map((q) => (
-                <button key={q} type="button" className="tutor-quick-chip" onClick={() => sendMiniQuestion(q)}>
-                  {q}
-                </button>
-              ))}
-            </div>
-            <form
-              className="tutor-input-row"
-              onSubmit={(e) => {
-                e.preventDefault();
-                sendMiniQuestion();
-              }}
-            >
-              <input
-                ref={inputRef}
-                type="text"
-                className="tutor-input"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Preguntá un ¿por qué? o escribí una cuenta..."
-                aria-label="Pregunta para el tutor matemático"
-              />
-              <button type="submit" className="btn btn-primary">
-                Ir
-              </button>
-            </form>
           </div>
         ) : null}
       </aside>

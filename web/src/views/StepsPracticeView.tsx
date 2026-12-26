@@ -10,23 +10,53 @@ import {
 } from '../data/stepExercises';
 import { useLearning } from '../state/LearningContext';
 import { auditLearningProfile, canAdvanceFromSeries, nextExerciseSeries, seriesProgress, seriesUnlocked } from '../lib/exerciseAudit';
+import { analyzeAnswerDiff } from '../lib/expressSession';
+import {
+  formatMathInputAsLatex,
+  loadFsrsDeck,
+  previewReviewIntervals,
+  saveFsrsDeck,
+  scheduleReview,
+  type FsrsDeck,
+  type ReviewGrade
+} from '../lib/spacedRepetition';
+import KaTeXView from '../components/KaTeXView';
+import GuidedAnimationStudio, { type StudioTopic } from '../components/labs/GuidedAnimationStudio';
 import Icon from '../components/ui/Icon';
 import { Bar, Pill, SectionTitle } from '../components/ui/Primitives';
 import RichText, { FormulaCard } from '../components/ui/RichText';
 import MemoryAnchorCard from '../components/ui/MemoryAnchorCard';
+import { openMathTutor } from '../lib/tutorBridge';
 import { burstConfetti } from '../lib/fx';
 import { playClick, playLaser } from '../lib/sfx';
 
 const KEYPAD_KEYS = ['7', '8', '9', '/', '4', '5', '6', '-', '1', '2', '3', '.', '0'];
 
+function studioTopicForExercise(topic: string): StudioTopic {
+  const t = topic.toLowerCase();
+  if (t.includes('trig') || t.includes('seno') || t.includes('coseno') || t.includes('ángulo')) return 'trig';
+  if (t.includes('sistema')) return 'systems';
+  if (t.includes('inecuac') || t.includes('desigual') || t.includes('interval')) return 'inequalities';
+  if (t.includes('distribut') || t.includes('polinom') || t.includes('factor') || t.includes('binom') || t.includes('álgebra')) return 'algebra';
+  if (t.includes('ecuac') || t.includes('despej')) return 'equations';
+  if (t.includes('fracci') || t.includes('potenc') || t.includes('raíz') || t.includes('raiz') || t.includes('negativ') || t.includes('signo') || t.includes('operac') || t.includes('sumar') || t.includes('restar') || t.includes('multiplic')) return 'operations';
+  if (t.includes('lógic') || t.includes('conjunto')) return 'logic';
+  return 'operations';
+}
+
 export default function StepsPracticeView() {
-  const { recordQuestion, pushToast, state } = useLearning();
+  const { recordQuestion, pushToast, state, navigate } = useLearning();
   const [series, setSeries] = useState<StepSeriesId>('zero');
   const [index, setIndex] = useState(0);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const [verdicts, setVerdicts] = useState<Record<string, AIReviewResult>>({});
   const [scanning, setScanning] = useState(false);
   const [helpStage, setHelpStage] = useState<0 | 1 | 2>(0);
+  const [focusMode, setFocusMode] = useState(false);
+  const [showAnimation, setShowAnimation] = useState(false);
+  const [revealedSteps, setRevealedSteps] = useState(1);
+  const [fsrsDeck, setFsrsDeck] = useState<FsrsDeck>(() => loadFsrsDeck());
+  const [ratedGrade, setRatedGrade] = useState<Record<string, { grade: ReviewGrade; label: string }>>({});
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scanTimerRef = useRef<number | null>(null);
 
@@ -44,6 +74,25 @@ export default function StepsPracticeView() {
   const currentInput = inputs[exercise.id] ?? '';
   const storedStat = state.questionStats[exercise.id];
   const currentReview = verdicts[exercise.id];
+  const answerDiff = useMemo(
+    () => (currentReview && !currentReview.isCorrect ? analyzeAnswerDiff(exercise, currentInput) : null),
+    [currentReview, exercise, currentInput]
+  );
+  const liveLatexPreview = useMemo(() => formatMathInputAsLatex(currentInput), [currentInput]);
+  const fsrsPreview = useMemo(() => previewReviewIntervals(fsrsDeck, exercise.id), [fsrsDeck, exercise.id]);
+
+  const handleFsrsRate = (grade: ReviewGrade) => {
+    playClick();
+    const { deck, intervalLabel } = scheduleReview(fsrsDeck, exercise.id, grade);
+    setFsrsDeck(deck);
+    saveFsrsDeck(deck);
+    setRatedGrade((prev) => ({ ...prev, [exercise.id]: { grade, label: intervalLabel } }));
+    pushToast({
+      title: `Repaso programado en ${intervalLabel}`,
+      detail: 'FSRS ajustó la próxima fecha óptima para este ejercicio.',
+      tone: 'info'
+    });
+  };
 
   const savedSeriesProgress = useMemo(() => seriesProgress(series, state.questionStats), [series, state.questionStats]);
   const solvedCount = savedSeriesProgress.solved;
@@ -60,6 +109,8 @@ export default function StepsPracticeView() {
   useEffect(() => {
     setHelpStage(0);
     setScanning(false);
+    setRevealedSteps(1);
+    setShowAnimation(false);
     const id = window.setTimeout(() => {
       inputRef.current?.focus({ preventScroll: true });
     }, 40);
@@ -212,8 +263,9 @@ export default function StepsPracticeView() {
   };
 
   return (
-    <div className="view steps-view">
-      <section className="panel steps-hero">
+    <div className={`view steps-view ${focusMode ? 'is-focus-mode' : ''}`}>
+      {!focusMode ? (
+        <section className="panel steps-hero">
         <div className="steps-hero-copy">
           <div className="eyebrow">Práctica guiada · Nivel 0 a Nivel 2</div>
           <h1>
@@ -263,6 +315,7 @@ export default function StepsPracticeView() {
           </button>
         </div>
       </section>
+      ) : null}
 
       <section className="panel steps-progress-panel">
         <div className="steps-progress-head">
@@ -273,6 +326,18 @@ export default function StepsPracticeView() {
           </span>
           <div className="preset-row">
             <Pill icon="bolt" color="#fde047">+{exercise.xp} XP</Pill>
+            <button
+              type="button"
+              className={`chip ${focusMode ? 'active' : ''}`}
+              onClick={() => {
+                playClick();
+                setFocusMode((v) => !v);
+              }}
+              aria-pressed={focusMode}
+              title="Ocultar encabezados para concentrarte en el ejercicio"
+            >
+              <Icon name="target" size={13} /> {focusMode ? 'Salir de enfoque' : 'Modo enfoque'}
+            </button>
             <button type="button" className="chip" onClick={resetSeries} title="Reiniciar serie">
               <Icon name="refresh" size={13} /> Reiniciar
             </button>
@@ -363,6 +428,13 @@ export default function StepsPracticeView() {
             {scanning ? <div className="ai-scan-beam" aria-hidden="true" /> : null}
           </div>
 
+          {liveLatexPreview ? (
+            <div className="math-live-preview" aria-live="polite">
+              <span>Notación en vivo:</span>
+              <KaTeXView math={liveLatexPreview} />
+            </div>
+          ) : null}
+
           <div className="steps-help-controls">
             <button
               type="button"
@@ -388,6 +460,33 @@ export default function StepsPracticeView() {
                 <Icon name="book" size={14} /> Ver ejemplo paso a paso
               </button>
             ) : null}
+            <button
+              type="button"
+              className={`chip ${showAnimation ? 'active' : ''}`}
+              onClick={() => {
+                playClick();
+                setShowAnimation((prev) => !prev);
+              }}
+              aria-expanded={showAnimation}
+            >
+              <Icon name="play" size={14} />
+              {showAnimation ? 'Ocultar animación (10s)' : 'Ver animación visual (10s)'}
+            </button>
+            <button
+              type="button"
+              className="chip"
+              onClick={() => {
+                playClick();
+                openMathTutor({
+                  tab: 'tutor',
+                  prompt: `Dame una pista fácil sobre "${exercise.topic}" sin darme la respuesta`,
+                  context: { lessonTitle: exercise.topic }
+                });
+              }}
+            >
+              <Icon name="brain" size={14} />
+              Consultar al Tutor (sin spoiler)
+            </button>
           </div>
 
           {helpStage >= 1 ? (
@@ -474,8 +573,39 @@ export default function StepsPracticeView() {
               </div>
               <p className="ai-verdict-body">{currentReview.diagnosis}</p>
 
+              {answerDiff ? (
+                <div className={`ai-diff-strip kind-${answerDiff.kind}`}>
+                  <div className="ai-diff-top">
+                    <span className="ai-diff-badge">{answerDiff.badge}</span>
+                    {answerDiff.deltaText ? <span className="ai-diff-delta">{answerDiff.deltaText}</span> : null}
+                  </div>
+                  <div className="ai-diff-compare">
+                    <div className="ai-diff-box user">
+                      <small>Tu respuesta</small>
+                      <strong>{answerDiff.userDisplay}</strong>
+                    </div>
+                    <span className="ai-diff-arrow" aria-hidden="true">→</span>
+                    <div className="ai-diff-box expected">
+                      <small>Esperado</small>
+                      <strong>{answerDiff.expectedDisplay}</strong>
+                    </div>
+                  </div>
+                  <p className="ai-diff-detail">{answerDiff.detail}</p>
+                  <button
+                    type="button"
+                    className="chip ai-diff-lab-btn"
+                    onClick={() => {
+                      playClick();
+                      navigate('lab');
+                    }}
+                  >
+                    <Icon name="flask" size={13} /> Ver intuición en Laboratorio
+                  </button>
+                </div>
+              ) : null}
+
               <div className="ai-steps-list">
-                {exercise.steps.map((st, idx) => {
+                {exercise.steps.slice(0, revealedSteps).map((st, idx) => {
                   const isFinal = idx === exercise.steps.length - 1;
                   return (
                     <article
@@ -491,6 +621,59 @@ export default function StepsPracticeView() {
                     </article>
                   );
                 })}
+                {revealedSteps < exercise.steps.length ? (
+                  <div className="faded-reveal-row">
+                    <button
+                      type="button"
+                      className="chip active"
+                      onClick={() => {
+                        playClick();
+                        setRevealedSteps((prev) => Math.min(exercise.steps.length, prev + 1));
+                      }}
+                    >
+                      Revelar paso {revealedSteps + 1} de {exercise.steps.length}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => {
+                        playClick();
+                        setRevealedSteps(exercise.steps.length);
+                      }}
+                    >
+                      Ver todos los pasos
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="fsrs-rating-bar">
+                <div className="fsrs-rating-head">
+                  <span>¿Qué tan fácil te resultó? (Repaso espaciado FSRS)</span>
+                  {ratedGrade[exercise.id] ? (
+                    <em className="fsrs-scheduled-tag">Próximo repaso: {ratedGrade[exercise.id].label}</em>
+                  ) : null}
+                </div>
+                <div className="fsrs-rating-buttons">
+                  {(
+                    [
+                      { id: 'again', label: 'Otra vez' },
+                      { id: 'hard', label: 'Difícil' },
+                      { id: 'good', label: 'Bien' },
+                      { id: 'easy', label: 'Fácil' }
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`fsrs-rate-btn tone-${item.id} ${ratedGrade[exercise.id]?.grade === item.id ? 'selected' : ''}`}
+                      onClick={() => handleFsrsRate(item.id)}
+                    >
+                      <strong>{item.label}</strong>
+                      <small>{fsrsPreview[item.id]}</small>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           ) : (
@@ -505,6 +688,29 @@ export default function StepsPracticeView() {
           )}
         </section>
       </div>
+
+      {showAnimation ? (
+        <section className="panel step-reveal">
+          <SectionTitle
+            eyebrow="Abstracción visual · Ciclo de 10s"
+            title={`Animación guiada para: ${exercise.topic}`}
+            description="Mirá la animación paso a paso para fijar la intuición geométrica y volvé arriba a responder."
+            right={
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  playClick();
+                  setShowAnimation(false);
+                }}
+              >
+                Cerrar
+              </button>
+            }
+          />
+          <GuidedAnimationStudio initialTopic={studioTopicForExercise(exercise.topic)} />
+        </section>
+      ) : null}
 
       <MemoryAnchorCard key={exercise.topic} worldOrTopic={exercise.topic} compact />
     </div>

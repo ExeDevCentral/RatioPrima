@@ -7,16 +7,17 @@ import { Pill, SectionTitle } from '../components/ui/Primitives';
 import LabRenderer, { LAB_META } from '../components/labs/LabRenderer';
 import Math3DScene from '../components/labs/Math3DScene';
 import GuidedAnimationStudio from '../components/labs/GuidedAnimationStudio';
+import MafsPlayground from '../components/labs/MafsPlayground';
 import { playLaser } from '../lib/sfx';
 
 type LabKind = Lesson['lab'];
-type LabTab = 'studio' | 'labs' | 'models3d';
+type LabTab = 'mafs' | 'labs' | 'studio' | 'models3d';
 
 const LAB_ORDER: LabKind[] = ['numberline', 'balance', 'unitcircle', 'parabola', 'tiles', 'systems', 'radicals', 'laser3d'];
 
 export default function LabView() {
   const { navigate, openLesson, state } = useLearning();
-  const [activeTab, setActiveTab] = useState<LabTab>('labs');
+  const [activeTab, setActiveTab] = useState<LabTab>('mafs');
   const [kind, setKind] = useState<LabKind>('balance');
 
   const lesson = ALL_LESSONS.find((item) => item.lab === kind) ?? ALL_LESSONS[0];
@@ -33,6 +34,16 @@ export default function LabView() {
             estudio animado HD o explorador de modelos 3D.
           </p>
           <div className="lab-mode-tabs" role="tablist" aria-label="Espacios del laboratorio">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'mafs'}
+              className={`lab-mode-tab ${activeTab === 'mafs' ? 'active' : ''}`}
+              onClick={() => { setActiveTab('mafs'); playLaser(); }}
+            >
+              <Icon name="chart" size={15} />
+              <span>Gráfica interactiva (Mafs)</span>
+            </button>
             <button
               type="button"
               role="tab"
@@ -72,6 +83,12 @@ export default function LabView() {
           <span className="orbit-dot" />
         </div>
       </section>
+
+      {activeTab === 'mafs' ? (
+        <div role="tabpanel">
+          <MafsPlayground />
+        </div>
+      ) : null}
 
       {activeTab === 'studio' ? (
         <section className="panel" role="tabpanel" style={{ borderColor: 'rgba(34, 211, 238, 0.28)' }}>

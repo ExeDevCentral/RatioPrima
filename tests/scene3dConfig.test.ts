@@ -4,6 +4,7 @@ import type { Lesson } from '../web/src/data/types.ts';
 import {
   SCENE_BUILD_STEPS,
   SCENE_META,
+  computeLiveSceneFormula,
   sceneBuildStepForLesson,
   sceneForLesson,
   type Scene3DKind
@@ -88,5 +89,31 @@ test('scene3d: cada mundo tiene una escena por defecto coherente', () => {
   };
   for (const [worldId, kind] of Object.entries(expected)) {
     assert.equal(sceneForLesson(KIND({ worldId })), kind);
+  }
+});
+
+test('scene3d: todas las escenas tienen fórmulas paso a paso y cálculo en vivo', () => {
+  const kinds = Object.keys(SCENE_META) as Scene3DKind[];
+  assert.equal(kinds.length, 9);
+
+  for (const kind of kinds) {
+    const meta = SCENE_META[kind];
+    assert.ok(meta.masterFormula.length > 0, `${kind} sin masterFormula`);
+    assert.ok(meta.plainSummary.length > 0, `${kind} sin plainSummary`);
+    assert.ok(meta.shortLabel.length > 0, `${kind} sin shortLabel`);
+
+    const steps = SCENE_BUILD_STEPS[kind];
+    assert.ok(steps && steps.length >= 3, `${kind} necesita al menos 3 pasos guiados`);
+    for (const step of steps) {
+      assert.ok(step.formula.length > 0, `${kind}:${step.title} sin formula`);
+      assert.ok(step.focusBadge.length > 0, `${kind}:${step.title} sin focusBadge`);
+      assert.match(step.laserColor, /^#[0-9a-fA-F]{6}$/, `${kind}:${step.title} color láser inválido`);
+    }
+
+    const live = computeLiveSceneFormula(kind, meta.defaultA, meta.defaultB, 0);
+    assert.ok(live.masterLatex.length > 0, `${kind} live.masterLatex vacío`);
+    assert.ok(live.stepLatex.length > 0, `${kind} live.stepLatex vacío`);
+    assert.ok(live.liveLatex.length > 0, `${kind} live.liveLatex vacío`);
+    assert.ok(live.plainCue.length > 0, `${kind} live.plainCue vacío`);
   }
 });

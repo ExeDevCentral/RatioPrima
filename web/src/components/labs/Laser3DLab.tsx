@@ -48,7 +48,7 @@ export default function Laser3DLab({ lesson }: { lesson: Lesson }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const yawRef = useRef(0.7);
   const pitchRef = useRef(0.42);
-  const zoomRef = useRef(1.05);
+  const zoomRef = useRef(1.48);
   const draggingRef = useRef(false);
   const lastRef = useRef<{ x: number; y: number } | null>(null);
   const amplitudeRef = useRef(initialAmplitude);
@@ -268,7 +268,7 @@ export default function Laser3DLab({ lesson }: { lesson: Lesson }) {
     };
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
-      zoomRef.current = Math.max(0.55, Math.min(2, zoomRef.current - event.deltaY * 0.0012));
+      zoomRef.current = Math.max(0.55, Math.min(2.6, zoomRef.current - event.deltaY * 0.0012));
     };
 
     canvas.addEventListener('pointerdown', handlePointerDown);

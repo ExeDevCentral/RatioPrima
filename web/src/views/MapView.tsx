@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { WORLDS, ALL_LESSONS } from '../data/curriculum';
 import { LAB_META } from '../components/labs/LabRenderer';
 import { useLearning, lessonUnlocked } from '../state/LearningContext';
+import { worldMasteryStatus } from '../lib/expressSession';
 import Icon from '../components/ui/Icon';
 import { Bar, Pill, SectionTitle } from '../components/ui/Primitives';
 import { playLaser } from '../lib/sfx';
@@ -20,6 +21,22 @@ const LAB_ICON: Record<string, 'orbit' | 'scale' | 'compass' | 'chart' | 'cube' 
 export default function MapView() {
   const { route, state, openLesson, navigate, pushToast } = useLearning();
   const targetWorldId = route.lessonId;
+  const [freeExplore, setFreeExplore] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem('ratioprima_free_map') === '1';
+  });
+
+  const toggleFreeExplore = () => {
+    setFreeExplore((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('ratioprima_free_map', next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!targetWorldId) return;
@@ -34,11 +51,11 @@ export default function MapView() {
   const overall = Math.round((completed / Math.max(1, ALL_LESSONS.length)) * 100);
 
   const handleOpen = (lessonId: string, title: string) => {
-    if (!lessonUnlocked(state, lessonId)) {
+    if (!freeExplore && !lessonUnlocked(state, lessonId)) {
       playLaser();
       pushToast({
         title: 'Misión bloqueada',
-        detail: `Completá la misión anterior para abrir «${title}».`,
+        detail: `Completá la misión anterior o activá «Modo Libre» para abrir «${title}».`,
         tone: 'warning'
       });
       return;
@@ -78,6 +95,14 @@ export default function MapView() {
         <span><i className="legend-dot available" /> Disponible</span>
         <span><i className="legend-dot locked" /> Bloqueada</span>
         <span><Icon name="laser" size={14} /> El haz láser marca tu próximo paso</span>
+        <button
+          type="button"
+          className={`chip map-mode-toggle ${freeExplore ? 'active' : ''}`}
+          onClick={toggleFreeExplore}
+          title="Elegí si querés recorrer las misiones en orden o abrir cualquier tema libremente"
+        >
+          {freeExplore ? '🧭 Modo Guiado: paso a paso' : '🔓 Modo Libre: abrir todas las misiones'}
+        </button>
       </div>
 
       <div className="map-canvas">
@@ -103,6 +128,7 @@ export default function MapView() {
           const done = world.lessons.filter((lesson) => state.completedLessons.includes(lesson.id)).length;
           const percent = Math.round((done / world.lessons.length) * 100);
           const conquered = done === world.lessons.length;
+          const mastery = worldMasteryStatus(world.lessons.map((l) => l.id), state);
           const side = worldIndex % 2 === 0 ? 'left' : 'right';
 
           return (
@@ -119,7 +145,15 @@ export default function MapView() {
               <div className="map-world-head">
                 <div className="map-world-top">
                   <span className="world-order">Mundo {world.order.toString().padStart(2, '0')}</span>
-                  <Pill color={world.color}>{conquered ? 'Conquistado' : `${percent}%`}</Pill>
+                  <div className="map-world-badges">
+                    <span
+                      className={`map-mastery-badge status-${mastery.status}`}
+                      style={{ color: mastery.color, borderColor: `${mastery.color}55` }}
+                    >
+                      {mastery.label}
+                    </span>
+                    <Pill color={world.color}>{conquered ? 'Conquistado' : `${percent}%`}</Pill>
+                  </div>
                 </div>
                 <h2>{world.name}</h2>
                 <h3>{world.subtitle}</h3>
@@ -133,7 +167,7 @@ export default function MapView() {
               <div className="map-nodes">
                 {world.lessons.map((lesson, lessonIndex) => {
                   const isDone = state.completedLessons.includes(lesson.id);
-                  const unlocked = lessonUnlocked(state, lesson.id);
+                  const unlocked = freeExplore || lessonUnlocked(state, lesson.id);
                   const best = state.lessonBest[lesson.id];
                   const meta = LAB_META[lesson.lab];
                   return (

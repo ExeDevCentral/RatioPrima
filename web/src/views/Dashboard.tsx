@@ -1,16 +1,15 @@
 import React from 'react';
-import { ACHIEVEMENTS, achievementById } from '../data/achievements';
-import { ALL_LESSONS, CURRICULUM_STATS, WORLDS, getLesson, getWorldOfLesson } from '../data/curriculum';
+import { ALL_LESSONS, getLesson, getWorldOfLesson } from '../data/curriculum';
 import { PLAN_60 } from '../data/plan';
 import {
   accuracyPercent,
-  completedWorldCount,
-  effectiveStreak,
-  levelProgress,
-  recommendedLesson,
-  totalCorrect
+  recommendedLesson
 } from '../lib/gamification';
 import { useLearning } from '../state/LearningContext';
+import { buildExpressSession, type ExpressBlockAction } from '../lib/expressSession';
+import { getDueItemIds, loadFsrsDeck } from '../lib/spacedRepetition';
+import { openMathTutor } from '../lib/tutorBridge';
+import Math3DScene from '../components/labs/Math3DScene';
 import Icon from '../components/ui/Icon';
 import { Bar, Pill, ProgressRing, SectionTitle, StatTile } from '../components/ui/Primitives';
 import RichText from '../components/ui/RichText';
@@ -24,188 +23,178 @@ const DAY_LABELS: Record<string, string> = {
 };
 
 export default function Dashboard() {
-  const { state, level, streak, planDay, openLesson, navigate } = useLearning();
+  const { state, streak, planDay, openLesson, navigate } = useLearning();
   const recommended = recommendedLesson(state);
-  const lesson = getLesson(recommended);
-  const world = lesson ? getWorldOfLesson(lesson.id) : undefined;
+  const lesson = getLesson(recommended) ?? ALL_LESSONS[0];
+  const world = getWorldOfLesson(lesson.id);
 
   const completed = state.completedLessons.length;
   const overall = Math.round((completed / Math.max(1, ALL_LESSONS.length)) * 100);
-  const correctTotal = totalCorrect(state);
-  const weeklyDone = Math.min(7, Math.max(streak, state.daily.lessons > 0 ? 1 : 0));
-  const weeklyPercent = Math.round((weeklyDone / 7) * 100);
-  const nextDays = PLAN_60.filter((day) => day.day >= planDay).slice(0, 5);
-  const unlockedBadges = state.badges
-    .map((id) => achievementById(id))
-    .filter(Boolean)
-    .slice(-3)
-    .reverse();
-  const nextBadge = ACHIEVEMENTS.find((achievement) => !state.badges.includes(achievement.id));
+  const worldDone = world
+    ? world.lessons.filter((item) => state.completedLessons.includes(item.id)).length
+    : 0;
+  const worldPercent = world ? Math.round((worldDone / Math.max(1, world.lessons.length)) * 100) : 0;
 
-  const dailyTasks = [
-    { label: 'Completar 1 lección', done: state.daily.lessons >= 1, value: `${Math.min(1, state.daily.lessons)}/1` },
-    { label: 'Acertar 10 preguntas', done: state.daily.correct >= 10, value: `${Math.min(10, state.daily.correct)}/10` },
-    { label: 'Ganar la meta diaria', done: state.daily.xp >= state.daily.goal, value: `${Math.min(state.daily.xp, state.daily.goal)}/${state.daily.goal} XP` }
-  ];
+  const nextDays = PLAN_60.filter((day) => day.day >= planDay).slice(0, 4);
+  const express = buildExpressSession(state);
+  const fsrsDeck = loadFsrsDeck();
+  const dueCount = getDueItemIds(fsrsDeck).length;
+
+  const runExpressAction = (action: ExpressBlockAction) => {
+    if (action.type === 'lesson') {
+      openLesson(action.lessonId);
+    } else {
+      navigate(action.view);
+    }
+  };
 
   return (
-    <div className="view dashboard">
-      <section className="hero hero-focus">
-        <div className="hero-copy">
-          <div className="eyebrow">Tu paso de hoy · ~{lesson?.minutes ?? 10} min · Día {planDay} de 60</div>
-          <h1>
-            {lesson?.title ?? 'Consolidá tu progreso'}
-            <br />
-            <span className="gradient-text">{world?.name ?? 'RatioPrima · Ingreso 2027'}</span>
-          </h1>
-          <p>
-            <RichText text={lesson?.tagline ?? 'Un paso claro por día: cada fórmula se entiende, se visualiza y se practica sin memorizar a ciegas.'} />
-          </p>
-          <div className="hero-actions">
-            <button className="btn btn-primary btn-lg" onClick={() => openLesson(recommended)}>
-              <Icon name="play" size={16} />
-              Continuar misión
-            </button>
-            <button className="btn btn-ghost" onClick={() => navigate('exercises')}>
-              <Icon name="route" size={16} /> Práctica guiada
-            </button>
-          </div>
-          <div className="hero-weekly">
-            <div className="hero-weekly-row">
-              <span>Progreso semanal · {weeklyDone}/7 días activos</span>
-              <strong>{overall}% del mapa ({completed}/{ALL_LESSONS.length})</strong>
+    <div className="view dashboard dashboard-clean">
+      {/* ZONA 1: Tu estudio de hoy + 3 pasos cortos + 4 métricas clave */}
+      <section className="panel dashboard-today-zone">
+        <div className="hero-focus-clean">
+          <div className="hero-copy">
+            <div className="eyebrow">
+              Tu paso de hoy · Día {planDay} de 60 · ~{lesson.minutes} min
             </div>
-            <Bar value={weeklyPercent} color="#22d3ee" height={7} />
+            <h1>
+              {lesson.title}
+              <br />
+              <span className="gradient-text">{world?.name ?? 'RatioPrima · Ingreso 2027'}</span>
+            </h1>
+            <p>
+              <RichText text={lesson.tagline} />
+            </p>
+            <div className="hero-actions">
+              <button className="btn btn-primary btn-lg" onClick={() => openLesson(recommended)}>
+                <Icon name="play" size={16} />
+                Continuar misión
+              </button>
+              <button className="btn btn-ghost" onClick={() => navigate('cinema')}>
+                <Icon name="laser" size={16} />
+                Ir a Láser 3D + Chat
+              </button>
+            </div>
+          </div>
+
+          <div className="stat-row dashboard-stats-compact">
+            <StatTile icon="flame" label="Racha" value={`${streak} ${streak === 1 ? 'día' : 'días'}`} color="#fb923c" />
+            <StatTile icon="target" label="Precisión" value={`${accuracyPercent(state)}%`} color="#34d399" />
+            <StatTile icon="book" label="Misiones" value={`${completed}/${ALL_LESSONS.length}`} color="#a78bfa" />
+            <StatTile
+              icon="clock"
+              label="Repasos FSRS"
+              value={dueCount > 0 ? `${dueCount} hoy` : 'Al día'}
+              color="#22d3ee"
+            />
           </div>
         </div>
 
-        <div className="hero-visual">
-          <div className="orb">
-            <div className="orb-ring orb-ring-1" />
-            <div className="orb-ring orb-ring-2" />
-            <div className="orb-ring orb-ring-3" />
-            <div className="orb-core">
-              <span>Nv.</span>
-              <strong>{level.level}</strong>
-              <small>{level.title}</small>
-            </div>
-            <span className="orb-dot orb-dot-1" />
-            <span className="orb-dot orb-dot-2" />
-            <span className="orb-dot orb-dot-3" />
+        <div className="express-strip">
+          <div className="express-strip-head">
+            <span className="eyebrow">
+              Ruta Express · {express.totalMinutes} min · {express.doneCount}/{express.blocks.length} hechos
+            </span>
           </div>
-          <div className="hero-level">
-            <div className="hero-level-row">
-              <span>{state.xp} XP</span>
-              <span>{level.remaining > 0 ? `faltan ${level.remaining}` : 'nivel máximo'}</span>
-            </div>
-            <Bar value={level.percent} color="#22d3ee" />
+          <div className="express-blocks-grid">
+            {express.blocks.map((block) => {
+              const isNext = !block.done && block.id === express.nextBlock.id;
+              return (
+                <button
+                  key={block.id}
+                  type="button"
+                  className={`express-block ${block.done ? 'done' : ''} ${isNext ? 'next' : ''}`}
+                  onClick={() => runExpressAction(block.action)}
+                >
+                  <div className="express-block-top">
+                    <span className="express-block-step">
+                      {block.done ? '✓' : `0${block.step}`}
+                    </span>
+                    <span className="express-block-time">
+                      <Icon name="clock" size={12} /> {block.minutes} min
+                    </span>
+                  </div>
+                  <strong>{block.title}</strong>
+                  <small>{block.subtitle}</small>
+                  <span className="express-block-cta">
+                    {block.ctaLabel} <Icon name="chevron" size={13} />
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <section className="stat-row">
-        <StatTile icon="flame" label="Racha" value={`${streak} ${streak === 1 ? 'día' : 'días'}`} color="#fb923c" hint={`Mejor: ${state.bestStreak}`} />
-        <StatTile icon="target" label="Precisión" value={`${accuracyPercent(state)}%`} color="#34d399" hint={`${correctTotal} ${correctTotal === 1 ? 'acierto' : 'aciertos'}`} />
-        <StatTile icon="book" label="Lecciones" value={`${completed}/${ALL_LESSONS.length}`} color="#a78bfa" hint={`${overall}% del mapa`} />
-        <StatTile icon="star" label="Logros" value={`${state.badges.length}/${ACHIEVEMENTS.length}`} color="#fde047" hint={`Nivel ${level.level} · ${level.title}`} />
+      {/* ZONA 2: Creación Láser 3D del tema actual con Fórmula de Costado */}
+      <section className="panel dashboard-laser-zone">
+        <SectionTitle
+          eyebrow="Estudio visual · Cámara lenta"
+          title="Entendelo visualmente antes de memorizar"
+          description="El láser dibuja cada pieza despacio mientras seguís la fórmula viva al costado."
+          right={
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('cinema')}>
+              <Icon name="laser" size={14} /> Abrir Estudio Láser 3D completo
+            </button>
+          }
+        />
+        <Math3DScene
+          lesson={lesson}
+          onAskTutor={(prompt, kind) =>
+            openMathTutor({
+              tab: 'tutor',
+              prompt,
+              scene: kind,
+              context: {
+                lessonTitle: lesson.title,
+                activeFormula: lesson.formulas[0]
+              }
+            })
+          }
+        />
       </section>
 
-      <div className="dashboard-grid">
-        <section className="panel mission-panel">
-          <SectionTitle
-            eyebrow="Misión de hoy"
-            title="Tres pulsos para no perder el ritmo"
-            description="La constancia diaria vale más que una sesión maratónica."
-            right={<Pill icon="flame" color="#fb923c">{streak} {streak === 1 ? 'día' : 'días'}</Pill>}
-          />
-          <div className="mission-top">
-            <ProgressRing value={Math.round((state.daily.xp / Math.max(1, state.daily.goal)) * 100)} size={92} color="#22d3ee">
-              <div className="ring-inner">
-                <strong>{state.daily.xp}</strong>
-                <span>XP hoy</span>
-              </div>
-            </ProgressRing>
-            <div className="mission-tasks">
-              {dailyTasks.map((task) => (
-                <div key={task.label} className={`mission-task ${task.done ? 'done' : ''}`}>
-                  <span className="task-check">{task.done ? '✓' : '○'}</span>
-                  <span>{task.label}</span>
-                  <em>{task.value}</em>
-                </div>
-              ))}
-            </div>
-          </div>
-          <button className="btn btn-block" onClick={() => navigate('exercises')}>
-            <Icon name="route" size={15} /> Seguir la ruta progresiva de ejercicios
-          </button>
-        </section>
-
-        <section className="panel continue-panel" style={{ borderColor: `${world?.color ?? '#22d3ee'}44` }}>
-          <div className="continue-glow" style={{ background: world?.color }} />
-          <div className="continue-head">
-            <span className="eyebrow">Siguiente misión</span>
-            <Pill color={world?.color}>{world?.name}</Pill>
-          </div>
-          <h3>{lesson?.title ?? 'Repaso final'}</h3>
-          <p><RichText text={lesson?.tagline ?? 'Consolidá todo lo aprendido.'} /></p>
-          <div className="concept-chips">
-            {lesson?.concepts.slice(0, 4).map((concept) => (
-              <span key={concept} className="concept-chip">{concept}</span>
-            ))}
-          </div>
-          <div className="continue-meta">
-            <span><Icon name="clock" size={14} /> {lesson?.minutes ?? 15} min</span>
-            <span><Icon name="bolt" size={14} /> +{lesson?.xp ?? 50} XP</span>
-            <span><Icon name="book" size={14} /> {lesson?.source}</span>
-          </div>
-          <button className="btn btn-primary btn-block" onClick={() => openLesson(recommended)}>
-            <Icon name="arrow" size={16} /> Entrar a la lección
-          </button>
-        </section>
-      </div>
-
-      <SectionTitle
-        eyebrow="Mapa de mundos"
-        title="Ocho territorios, una sola mente"
-        description="Cada mundo desbloquea el siguiente. Completá las cuatro misiones para conquistarlo."
-        right={<button className="btn btn-ghost btn-sm" onClick={() => navigate('map')}>Abrir mapa <Icon name="arrow" size={14} /></button>}
-      />
-
-      <div className="world-grid">
-        {WORLDS.map((worldItem) => {
-          const done = worldItem.lessons.filter((item) => state.completedLessons.includes(item.id)).length;
-          const percent = Math.round((done / worldItem.lessons.length) * 100);
-          return (
-            <button
-              key={worldItem.id}
-              className="world-card"
-              style={{ '--world-color': worldItem.color, '--world-accent': worldItem.accent } as React.CSSProperties}
-              onClick={() => navigate('map', worldItem.id)}
-            >
-              <div className="world-card-top">
-                <div className="world-icon" style={{ color: worldItem.color, background: worldItem.accent, borderColor: `${worldItem.color}44` }}>
-                  <Icon name={worldItem.icon} size={22} />
-                </div>
-                <ProgressRing value={percent} size={48} stroke={4} color={worldItem.color}>
-                  <span className="ring-small">{percent}%</span>
-                </ProgressRing>
-              </div>
-              <div className="world-order">Mundo {worldItem.order.toString().padStart(2, '0')}</div>
-              <h3>{worldItem.name}</h3>
-              <div className="world-subtitle">{worldItem.subtitle}</div>
-              <p>{worldItem.description}</p>
-              <div className="world-foot">
-                <span>{done}/{worldItem.lessons.length} misiones</span>
-                <span style={{ color: worldItem.color }}>Explorar <Icon name="chevron" size={13} /></span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
+      {/* ZONA 3: Tu Mundo actual + Próximos 4 días del Plan 60 días */}
       <div className="dashboard-grid bottom">
+        <section className="panel current-world-panel">
+          <SectionTitle
+            eyebrow={`Mundo ${world?.order.toString().padStart(2, '0') ?? '01'} de 8`}
+            title={world?.name ?? 'Tu mundo actual'}
+            description={world?.subtitle ?? 'Avanzá misión por misión sin perder el hilo.'}
+            right={
+              <ProgressRing value={worldPercent} size={56} stroke={5} color={world?.color ?? '#22d3ee'}>
+                <span className="ring-small">{worldPercent}%</span>
+              </ProgressRing>
+            }
+          />
+          <p className="current-world-desc">{world?.description}</p>
+          <div className="current-world-progress">
+            <div className="hero-weekly-row">
+              <span>Progreso en este mundo: {worldDone}/{world?.lessons.length ?? 4}</span>
+              <strong>Mapa total: {overall}%</strong>
+            </div>
+            <Bar value={worldPercent} color={world?.color ?? '#22d3ee'} height={8} />
+          </div>
+          <div className="current-world-actions">
+            <button className="btn btn-primary" onClick={() => navigate('map', world?.id)}>
+              <Icon name="map" size={15} /> Explorar los 8 Mundos en el Mapa
+            </button>
+            <button className="btn btn-ghost" onClick={() => navigate('progress')}>
+              <Icon name="star" size={15} /> Ver logros
+            </button>
+          </div>
+        </section>
+
         <section className="panel">
-          <SectionTitle eyebrow="Próximos días" title="Tu plan de 60 días" right={<button className="text-button" onClick={() => navigate('plan')}>Ver plan completo</button>} />
+          <SectionTitle
+            eyebrow="Tu hoja de ruta"
+            title="Próximos 4 días"
+            right={
+              <button className="text-button" onClick={() => navigate('plan')}>
+                Plan completo
+              </button>
+            }
+          />
           <div className="next-days">
             {nextDays.map((day) => (
               <div key={day.day} className={`next-day ${day.day === planDay ? 'today' : ''}`}>
@@ -219,52 +208,7 @@ export default function Dashboard() {
             ))}
           </div>
         </section>
-
-        <section className="panel">
-          <SectionTitle eyebrow="Logros" title="Tu vitrina" right={<button className="text-button" onClick={() => navigate('progress')}>Ver todo</button>} />
-          {unlockedBadges.length === 0 ? (
-            <div className="empty-state">
-              <Icon name="star" size={28} />
-              <strong>Todavía no hay logros</strong>
-              <span>Completá tu primera lección para encender la primera estrella.</span>
-            </div>
-          ) : (
-            <div className="badge-preview">
-              {unlockedBadges.map((badge) => badge ? (
-                <div key={badge.id} className="badge-unlocked">
-                  <div className="badge-icon"><Icon name="star" size={18} filled /></div>
-                  <div>
-                    <strong>{badge.name}</strong>
-                    <span>{badge.description}</span>
-                  </div>
-                </div>
-              ) : null)}
-            </div>
-          )}
-          {nextBadge ? (
-            <div className="next-badge">
-              <div className="next-badge-icon"><Icon name="lock" size={16} /></div>
-              <div>
-                <span>Próximo logro</span>
-                <strong>{nextBadge.name}</strong>
-                <small>{nextBadge.description}</small>
-              </div>
-              <Pill color="#fde047">+{nextBadge.xp} XP</Pill>
-            </div>
-          ) : null}
-        </section>
       </div>
-
-      <section className="quick-lab">
-        <div>
-          <span className="eyebrow">Zona libre</span>
-          <h3>¿Querés jugar con la matemática?</h3>
-          <p>Entrá al laboratorio 3D y hacé rotar una superficie llena de haces láser. Sin ejercicios, solo intuición.</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => navigate('lab')}>
-          <Icon name="laser" size={16} /> Abrir laboratorio 3D
-        </button>
-      </section>
     </div>
   );
 }

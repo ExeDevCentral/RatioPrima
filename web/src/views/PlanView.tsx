@@ -15,7 +15,7 @@ const DAY_LABELS: Record<PlanDayType, string> = {
 };
 
 const DAY_PLURALS: Record<PlanDayType, string> = {
-  lesson: 'lecciones',
+  lesson: 'días de lección',
   practice: 'prácticas',
   review: 'repasos',
   exam: 'exámenes',

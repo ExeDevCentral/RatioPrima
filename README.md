@@ -6,12 +6,13 @@
 ---
 
 ## 🏛️ Qué incluye hoy (Verificado)
-- **Currículo completo de 8 Mundos:** 4 misiones por mundo, **108 preguntas** con explicación paso a paso y prerrequisitos ordenados (`operaciones`, `reales`, `algebra`, `ecuaciones`, `inecuaciones`, `sistemas`, `trigonometria`, + fundamentos).
-- **Práctica Escalonada Nivel 0 → Nivel 2:** 30 ejercicios guiados (`10 + 10 + 10`) con diagnóstico de errores clásicos y equivalencias inteligentes de teclado (fracciones, decimales, `x=`).
-- **Laboratorio 3D Interactivo (`Math3DScene`):** proyección 3D pura, construcción paso a paso con explicaciones claras y escena estrella de trigonometría.
-- **Tutor IA Socrático:** nunca resuelve la tarea por el alumno; calcula de forma segura y guía por preguntas.
-- **Motor de Auditoría de Aprendizaje (`exerciseAudit`) + Plan de 60 Días:** detecta fortalezas, debilidades y falta de evidencia antes de avanzar de nivel.
-- **Stack ligero y rápido:** Astro 5 + React 19 + TypeScript 5.7 + KaTeX (`build` estático en `< 3s`, **32 tests automatizados** en `~220ms`).
+- **Currículo completo de 8 Mundos:** 4 misiones por mundo, **120 preguntas** con explicación paso a paso y prerrequisitos ordenados (`operaciones`, `reales`, `algebra`, `ecuaciones`, `inecuaciones`, `sistemas`, `trigonometria`, + simulacros).
+- **Cine Láser 3D + Chat Tutor exclusivo de Matemática (`Cinema3DTutorView`, `MathTutorChat`, `GuidedAnimationStudio`):** escenas 3D paso a paso con fórmulas laterales, animación lenta controlada y chat con barrera estricta Solo-Matemática (cálculo seguro, guía Socrática y puente directo `tutorBridge`).
+- **Laboratorio 2D interactivo (`MafsPlayground`) & Explorador 3D (`Math3DScene`):** gráficas manipulables (parábola, recta, onda seno) y 9 escenas 3D ordenadas con proyección pura.
+- **Práctica Escalonada Nivel 0 → Nivel 2 + Repetición Espaciada FSRS (`ts-fsrs`):** 30 ejercicios guiados (`10 + 10 + 10`) con diagnóstico visual de errores, equivalencias inteligentes de teclado (fracciones, decimales, `x=`) y programación de repasos con `spacedRepetition.ts`.
+- **Sesión Express de 12 min (`expressSession.ts`) & Plan de 60 Días:** prioriza debilidades detectadas por `exerciseAudit` y guía el avance diario antes de subir de nivel.
+- **Diccionario Matemático Académico & Símbolos UNR 2027 (`SymbolsDrawer`):** lectura, historia y ejemplos para el 100% de la simbología de ingreso.
+- **Stack ligero y rápido:** Astro 5 + React 19 + TypeScript 5.7 + KaTeX + Mafs + ts-fsrs (`build` estático en `< 3s`, **47 tests automatizados** en `~220ms`).
 
 ---
 
@@ -47,14 +48,14 @@ npm run verify
 ## 🏗️ Estructura del Proyecto
 
 ```text
-├── tests/                  # 32 tests automatizados (currículo, 3D, auditoría, tutor, REPL)
+├── tests/                  # 47 tests automatizados (currículo, 3D, auditoría, FSRS, sesión express, tutor, REPL)
 ├── web/
 │   ├── src/
-│   │   ├── components/     # MathWorkbench, KaTeXView, labs/Math3DScene, scene3dConfig
-│   │   ├── data/           # 8 mundos, stepExercises, memoryAnchors, tipos estrictos
-│   │   ├── lib/            # geometry3d, exerciseAudit, tutorAi, motor REPL
+│   │   ├── components/     # MathWorkbench, MathTutorChat, KaTeXView, ui/SymbolsDrawer, labs/ (Math3DScene, GuidedAnimationStudio, MafsPlayground, scene3dConfig)
+│   │   ├── data/           # 8 mundos, stepExercises, memoryAnchors, mathDictionary, symbols, tipos estrictos
+│   │   ├── lib/            # geometry3d, exerciseAudit, expressSession, spacedRepetition, tutorAi, tutorBridge, motor REPL
 │   │   ├── state/          # LearningContext (gamificación, XP, progreso)
-│   │   └── views/          # Dashboard, LessonView, LabView, StepsPracticeView, Cinema3DTutorView
+│   │   └── views/          # Dashboard, Cinema3DTutorView, MapView, LessonView, LabView, StepsPracticeView, ExamView, PlanView, ProgressView
 │   └── astro.config.mjs
 ├── vercel.json             # Deploy estático 1-click en Vercel
 └── .github/workflows/ci.yml

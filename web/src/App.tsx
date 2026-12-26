@@ -12,8 +12,11 @@ import StepsPracticeView from './views/StepsPracticeView';
 import Cinema3DTutorView from './views/Cinema3DTutorView';
 import Icon, { type IconName } from './components/ui/Icon';
 import { Bar, Modal, ProgressRing } from './components/ui/Primitives';
-import SymbolsDrawer from './components/ui/SymbolsDrawer';
+import SymbolsDrawer, { type AssistantTab } from './components/ui/SymbolsDrawer';
 import { LEVEL_TITLES } from './lib/gamification';
+import { ASK_TUTOR_EVENT, type AskTutorEventDetail } from './lib/tutorBridge';
+import type { Scene3DKind } from './components/labs/scene3dConfig';
+import type { TutorContext } from './lib/tutorAi';
 
 interface NavItem {
   view: ViewName;
@@ -22,21 +25,28 @@ interface NavItem {
   hint: string;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { view: 'dashboard', label: 'Panel', icon: 'home', hint: 'Tu misión de hoy' },
-  { view: 'map', label: 'Mapa', icon: 'map', hint: 'Los 8 mundos' },
-  { view: 'exercises', label: 'Ejercicios', icon: 'route', hint: 'Ruta guiada' },
-  { view: 'cinema', label: 'Cine 3D + Tutor', icon: 'laser', hint: 'Escenas 3D con tutor' },
-  { view: 'practice', label: 'Práctica', icon: 'target', hint: '10 preguntas rápidas' },
-  { view: 'exam', label: 'Simulacros', icon: 'trophy', hint: 'Exámenes del ingreso' },
-  { view: 'progress', label: 'Progreso', icon: 'chart', hint: 'Tus números' },
-  { view: 'plan', label: 'Plan 60 días', icon: 'calendar', hint: 'Semana a semana' },
-  { view: 'lab', label: 'Laboratorio', icon: 'flask', hint: 'Simuladores libres' }
+const PRIMARY_NAV_ITEMS: NavItem[] = [
+  { view: 'dashboard', label: 'Hoy', icon: 'home', hint: 'Tu paso del día' },
+  { view: 'cinema', label: 'Láser 3D + Chat', icon: 'laser', hint: 'Fórmula de costado y tutor' },
+  { view: 'map', label: 'Mapa 0→Ingreso', icon: 'map', hint: 'Los 8 mundos en orden' },
+  { view: 'exercises', label: 'Practicar', icon: 'route', hint: 'Paso a paso Nivel 0→2' },
+  { view: 'exam', label: 'Simulacros', icon: 'trophy', hint: 'Exámenes reales UNR' }
 ];
 
-const MOBILE_ITEMS: NavItem[] = NAV_ITEMS.filter((item) =>
-  ['dashboard', 'map', 'exercises', 'practice', 'lab'].includes(item.view)
-);
+const EXTRA_NAV_ITEMS: NavItem[] = [
+  { view: 'lab', label: 'Simuladores 2D & Mafs', icon: 'flask', hint: 'Gráficas y bancos clásicos' },
+  { view: 'practice', label: 'Chequeo rápido', icon: 'target', hint: '10 preguntas cortas' },
+  { view: 'plan', label: 'Plan 60 días', icon: 'calendar', hint: 'Semana a semana' },
+  { view: 'progress', label: 'Progreso y logros', icon: 'chart', hint: 'Estadísticas y rachas' }
+];
+
+const MOBILE_ITEMS: NavItem[] = [
+  { view: 'dashboard', label: 'Hoy', icon: 'home', hint: 'Hoy' },
+  { view: 'cinema', label: 'Láser 3D', icon: 'laser', hint: 'Láser 3D' },
+  { view: 'map', label: 'Mapa', icon: 'map', hint: 'Mapa' },
+  { view: 'exercises', label: 'Practicar', icon: 'route', hint: 'Practicar' },
+  { view: 'exam', label: 'Simulacros', icon: 'trophy', hint: 'Simulacros' }
+];
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
@@ -48,7 +58,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
       {!compact ? (
         <div className="brand-copy">
           <strong>Ratio<span>Prima</span></strong>
-          <small>Ingreso 2027 · matemática</small>
+          <small>Estudio Láser 3D · Matemática</small>
         </div>
       ) : null}
     </div>
@@ -57,6 +67,8 @@ function Brand({ compact = false }: { compact?: boolean }) {
 
 function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggleCollapse: () => void }) {
   const { route, navigate, level, state } = useLearning();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const extraActive = EXTRA_NAV_ITEMS.some((item) => route.view === item.view);
   return (
     <aside className={`side-nav ${collapsed ? 'collapsed' : ''}`}>
       <div className="side-nav-top">
@@ -85,7 +97,7 @@ function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
       </div>
 
       <nav className="side-links" aria-label="Navegación principal">
-        {NAV_ITEMS.map((item) => {
+        {PRIMARY_NAV_ITEMS.map((item) => {
           const active = route.view === item.view || (route.view === 'lesson' && item.view === 'map');
           return (
             <button
@@ -107,6 +119,40 @@ function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
             </button>
           );
         })}
+
+        {!collapsed ? (
+          <div className="side-more-group">
+            <button
+              type="button"
+              className={`side-more-toggle ${moreOpen || extraActive ? 'open' : ''}`}
+              onClick={() => setMoreOpen((v) => !v)}
+              aria-expanded={moreOpen || extraActive}
+            >
+              <span>Más herramientas</span>
+              <span className="side-more-caret">{moreOpen || extraActive ? '−' : '+'}</span>
+            </button>
+            {moreOpen || extraActive ? (
+              <div className="side-more-list">
+                {EXTRA_NAV_ITEMS.map((item) => {
+                  const active = route.view === item.view;
+                  return (
+                    <button
+                      key={item.view}
+                      className={`side-link compact-extra ${active ? 'active' : ''}`}
+                      onClick={() => navigate(item.view)}
+                      title={`${item.label} — ${item.hint}`}
+                    >
+                      <span className="side-link-icon"><Icon name={item.icon} size={15} /></span>
+                      <span className="side-link-copy">
+                        <strong>{item.label}</strong>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </nav>
 
       <div className="side-nav-bottom">
@@ -133,45 +179,67 @@ function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
   );
 }
 
-function TopHUD({ onOpenSymbols }: { onOpenSymbols: () => void }) {
-  const { state, level, streak, planDay, navigate, toggleSound, toggleMotion, toggleLaser } = useLearning();
+function TopHUD({
+  onOpenDrawer,
+  theme,
+  onToggleTheme
+}: {
+  onOpenDrawer: (tab: AssistantTab) => void;
+  theme: 'paper' | 'graphite';
+  onToggleTheme: () => void;
+}) {
+  const { state, level, streak, planDay, navigate, toggleSound, toggleLaser } = useLearning();
   const dailyPercent = Math.min(100, Math.round((state.daily.xp / Math.max(1, state.daily.goal)) * 100));
 
   return (
     <header className="top-hud">
       <div className="top-hud-mobile">
-        <Brand compact />
-        <span className="top-hud-day">Día {planDay}</span>
-        <button
-          type="button"
-          className="hud-symbols-btn mobile"
-          onClick={onOpenSymbols}
-          title="Diccionario académico, símbolos y mini tutor"
-          aria-label="Abrir diccionario matemático y tutor"
-        >
-          <span>∈ ∀</span>
-          <span>Guía · IA</span>
-        </button>
+        <div className="top-hud-mobile-left">
+          <Brand compact />
+          <span className="top-hud-day">Día {planDay}</span>
+        </div>
+        <div className="top-hud-mobile-actions">
+          <button
+            type="button"
+            className="hud-chat-btn mobile"
+            onClick={() => onOpenDrawer('tutor')}
+            aria-label="Abrir chat exclusivo de matemática"
+          >
+            <Icon name="brain" size={14} />
+            <span>Chat Mate</span>
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => onOpenDrawer('dictionary')}
+            aria-label="Abrir diccionario y símbolos"
+            title="Diccionario"
+          >
+            <span aria-hidden="true" style={{ fontWeight: 700 }}>∈</span>
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'graphite' ? 'Cambiar a modo claro Cuaderno' : 'Cambiar a modo oscuro Láser'}
+            title={theme === 'graphite' ? 'Modo Cuaderno' : 'Modo Láser'}
+          >
+            {theme === 'graphite' ? '☀' : '☾'}
+          </button>
+        </div>
       </div>
 
       <div className="top-hud-left">
         <button className="hud-chip hud-xp" onClick={() => navigate('progress')} title="Ver progreso">
           <span className="hud-icon"><Icon name="bolt" size={15} /></span>
-          <span className="hud-text"><strong>{state.xp} XP</strong><small>Nivel {level.level} · {level.title}</small></span>
+          <span className="hud-text"><strong>Nivel {level.level}</strong><small>{state.xp} XP · {level.title}</small></span>
         </button>
         <button className="hud-chip hud-streak" onClick={() => navigate('progress')} title="Racha de días">
           <span className="hud-icon"><Icon name="flame" size={15} /></span>
           <span className="hud-text"><strong>{streak} {streak === 1 ? 'día' : 'días'}</strong><small>racha</small></span>
         </button>
-        <button className="hud-chip hud-coins" onClick={() => navigate('progress')} title="Monedas">
-          <span className="hud-icon"><Icon name="star" size={15} /></span>
-          <span className="hud-text"><strong>{state.coins}</strong><small>monedas</small></span>
-        </button>
-      </div>
-
-      <div className="top-hud-right">
-        <button className="hud-goal" onClick={() => navigate('practice')} title={`Meta diaria: ${state.daily.xp}/${state.daily.goal} XP`}>
-          <ProgressRing value={dailyPercent} size={42} stroke={4} color="#34d399">
+        <button className="hud-goal" onClick={() => navigate('exercises')} title={`Meta diaria: ${state.daily.xp}/${state.daily.goal} XP`}>
+          <ProgressRing value={dailyPercent} size={38} stroke={4} color="#34d399">
             <span className="hud-goal-value">{dailyPercent}%</span>
           </ProgressRing>
           <span className="hud-goal-copy">
@@ -179,26 +247,32 @@ function TopHUD({ onOpenSymbols }: { onOpenSymbols: () => void }) {
             <small>{state.daily.xp}/{state.daily.goal} XP</small>
           </span>
         </button>
+      </div>
+
+      <div className="top-hud-right">
+        <button
+          type="button"
+          className="hud-chat-btn"
+          onClick={() => onOpenDrawer('tutor')}
+          title="Abrir Chat Exclusivo de Matemática"
+          aria-label="Abrir Chat Matemático"
+        >
+          <Icon name="brain" size={15} />
+          <span>Chat Matemático</span>
+        </button>
+
+        <button
+          type="button"
+          className="hud-symbols-btn"
+          onClick={() => onOpenDrawer('dictionary')}
+          title="Diccionario con historia y símbolos (Pág. 2)"
+          aria-label="Abrir diccionario y símbolos"
+        >
+          <span className="hud-symbols-glyph" aria-hidden="true">∈ ∀</span>
+          <span>Diccionario</span>
+        </button>
 
         <div className="hud-toggles">
-          <button
-            className={`icon-button ${state.settings.sound ? 'on' : ''}`}
-            onClick={toggleSound}
-            title={state.settings.sound ? 'Silenciar' : 'Activar sonido'}
-            aria-label={state.settings.sound ? 'Silenciar efectos de sonido' : 'Activar efectos de sonido'}
-            aria-pressed={state.settings.sound}
-          >
-            <Icon name={state.settings.sound ? 'sound' : 'mute'} size={17} />
-          </button>
-          <button
-            className={`icon-button ${state.settings.reduceMotion ? 'on' : ''}`}
-            onClick={toggleMotion}
-            title={state.settings.reduceMotion ? 'Activar animaciones' : 'Reducir movimiento'}
-            aria-label={state.settings.reduceMotion ? 'Activar animaciones' : 'Reducir movimiento'}
-            aria-pressed={state.settings.reduceMotion}
-          >
-            <Icon name="eye" size={17} />
-          </button>
           <button
             className={`icon-button ${state.settings.laser ? 'on' : ''}`}
             onClick={toggleLaser}
@@ -206,25 +280,27 @@ function TopHUD({ onOpenSymbols }: { onOpenSymbols: () => void }) {
             aria-label={state.settings.laser ? 'Ocultar haces láser' : 'Mostrar haces láser'}
             aria-pressed={state.settings.laser}
           >
-            <Icon name="laser" size={17} />
+            <Icon name="laser" size={16} />
+          </button>
+          <button
+            className={`icon-button ${state.settings.sound ? 'on' : ''}`}
+            onClick={toggleSound}
+            title={state.settings.sound ? 'Silenciar' : 'Activar sonido'}
+            aria-label={state.settings.sound ? 'Silenciar efectos de sonido' : 'Activar efectos de sonido'}
+            aria-pressed={state.settings.sound}
+          >
+            <Icon name={state.settings.sound ? 'sound' : 'mute'} size={16} />
+          </button>
+          <button
+            type="button"
+            className="chip theme-toggle-chip"
+            onClick={onToggleTheme}
+            title={theme === 'graphite' ? 'Cambiar a modo claro Cuaderno' : 'Cambiar a modo oscuro Láser'}
+            aria-label={theme === 'graphite' ? 'Cambiar a modo claro Cuaderno' : 'Cambiar a modo oscuro Láser'}
+          >
+            {theme === 'graphite' ? '☀ Modo Cuaderno' : '☾ Modo Láser'}
           </button>
         </div>
-
-        <button
-          type="button"
-          className="hud-symbols-btn"
-          onClick={onOpenSymbols}
-          title="Diccionario con historia, símbolos (Pág. 2) y mini tutor"
-          aria-label="Abrir diccionario matemático y tutor"
-        >
-          <span className="hud-symbols-glyph" aria-hidden="true">∈ ∀</span>
-          <span>Diccionario &amp; IA</span>
-        </button>
-
-        <a className="hud-workbench" href="/workbench" title="Abrir el modo avanzado">
-          <Icon name="cube" size={15} />
-          <span>Avanzado</span>
-        </a>
       </div>
     </header>
   );
@@ -232,25 +308,80 @@ function TopHUD({ onOpenSymbols }: { onOpenSymbols: () => void }) {
 
 function MobileNav() {
   const { route, navigate } = useLearning();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const extraActive = EXTRA_NAV_ITEMS.some((item) => route.view === item.view);
+
   return (
-    <nav className="mobile-nav" aria-label="Navegación móvil">
-      {MOBILE_ITEMS.map((item) => {
-        const active = route.view === item.view || (route.view === 'lesson' && item.view === 'map');
-        return (
-          <button key={item.view} className={`mobile-link ${active ? 'active' : ''}`} onClick={() => navigate(item.view)}>
-            <Icon name={item.icon} size={20} />
-            <span>{item.label}</span>
-          </button>
-        );
-      })}
-      <button
-        className={`mobile-link ${route.view === 'exam' ? 'active' : ''}`}
-        onClick={() => navigate('exam')}
-      >
-        <Icon name="trophy" size={20} />
-        <span>Simulacros</span>
-      </button>
-    </nav>
+    <>
+      {moreOpen ? (
+        <div className="mobile-more-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="mobile-more-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Más herramientas">
+            <div className="mobile-more-head">
+              <strong>Más herramientas</strong>
+              <button type="button" className="icon-button" onClick={() => setMoreOpen(false)} aria-label="Cerrar menú">✕</button>
+            </div>
+            <div className="mobile-more-list">
+              {EXTRA_NAV_ITEMS.map((item) => {
+                const active = route.view === item.view;
+                return (
+                  <button
+                    key={item.view}
+                    type="button"
+                    className={`mobile-more-item ${active ? 'active' : ''}`}
+                    onClick={() => {
+                      navigate(item.view);
+                      setMoreOpen(false);
+                    }}
+                  >
+                    <Icon name={item.icon} size={17} />
+                    <span>
+                      <strong>{item.label}</strong>
+                      <small>{item.hint}</small>
+                    </span>
+                  </button>
+                );
+              })}
+              <a className="mobile-more-item" href="/workbench" onClick={() => setMoreOpen(false)}>
+                <Icon name="flask" size={17} />
+                <span>
+                  <strong>Modo avanzado</strong>
+                  <small>REPL y demostraciones</small>
+                </span>
+              </a>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <nav className="mobile-nav" aria-label="Navegación móvil">
+        {MOBILE_ITEMS.map((item) => {
+          const active = route.view === item.view || (route.view === 'lesson' && item.view === 'map');
+          return (
+            <button
+              key={item.view}
+              type="button"
+              className={`mobile-link ${active ? 'active' : ''}`}
+              onClick={() => {
+                setMoreOpen(false);
+                navigate(item.view);
+              }}
+            >
+              <Icon name={item.icon} size={19} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          className={`mobile-link ${moreOpen || extraActive ? 'active' : ''}`}
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          aria-label="Más herramientas"
+        >
+          <Icon name="menu" size={19} />
+          <span>Más</span>
+        </button>
+      </nav>
+    </>
   );
 }
 
@@ -284,7 +415,7 @@ function LevelUpModal() {
       onClose={dismissLevelUp}
       footer={
         <div className="question-actions">
-          <button className="btn btn-ghost" onClick={dismissLevelUp}>Seguir jugando</button>
+          <button className="btn btn-ghost" onClick={dismissLevelUp}>Seguir estudiando</button>
           <button className="btn btn-primary" onClick={() => { dismissLevelUp(); navigate('progress'); }}>
             <Icon name="chart" size={15} /> Ver progreso
           </button>
@@ -342,7 +473,7 @@ function Splash() {
         <div className="splash-ring" />
         <Brand compact />
       </div>
-      <p>Cargando tu mapa de conocimiento…</p>
+      <p>Cargando tu estudio láser 3D…</p>
       <div className="splash-bar"><span /></div>
     </div>
   );
@@ -350,17 +481,63 @@ function Splash() {
 
 function Shell() {
   const { ready, route } = useLearning();
-  const [symbolsOpen, setSymbolsOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<AssistantTab>('tutor');
+  const [tutorScene, setTutorScene] = useState<Scene3DKind>('righttriangle3d');
+  const [tutorContext, setTutorContext] = useState<TutorContext | undefined>(undefined);
+  const [externalPrompt, setExternalPrompt] = useState<{ id: number; text: string } | null>(null);
   const [manualCollapse, setManualCollapse] = useState<boolean | null>(null);
+  const [theme, setTheme] = useState<'paper' | 'graphite'>(() => {
+    if (typeof window === 'undefined') return 'graphite';
+    const saved = window.localStorage.getItem('ratioprima_theme_v2');
+    return saved === 'paper' ? 'paper' : 'graphite';
+  });
   const mainRef = useRef<HTMLElement | null>(null);
   const viewKey = useMemo(() => `${route.view}-${route.lessonId ?? ''}`, [route]);
   const autoCollapse = route.view === 'lesson' || route.view === 'cinema';
   const sidebarCollapsed = manualCollapse ?? autoCollapse;
 
   useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem('ratioprima_theme_v2', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<AskTutorEventDetail>).detail ?? {};
+      if (detail.scene) setTutorScene(detail.scene);
+      if (detail.context) setTutorContext(detail.context);
+      setDrawerTab(detail.tab ?? 'tutor');
+      setDrawerOpen(true);
+      if (detail.prompt) {
+        setExternalPrompt({ id: Date.now(), text: detail.prompt });
+      }
+    };
+    window.addEventListener(ASK_TUTOR_EVENT, handler);
+    return () => window.removeEventListener(ASK_TUTOR_EVENT, handler);
+  }, []);
+
+  useEffect(() => {
     if (!ready) return;
+    const resetScroll = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetScroll();
+    const raf = requestAnimationFrame(resetScroll);
     mainRef.current?.focus({ preventScroll: true });
+    return () => cancelAnimationFrame(raf);
   }, [ready, viewKey]);
+
+  const openDrawer = (tab: AssistantTab) => {
+    setDrawerTab(tab);
+    setDrawerOpen(true);
+  };
 
   if (!ready) return <Splash />;
 
@@ -376,21 +553,32 @@ function Shell() {
         onToggleCollapse={() => setManualCollapse(!sidebarCollapsed)}
       />
       <div className="app-main">
-        <TopHUD onOpenSymbols={() => setSymbolsOpen(true)} />
+        <TopHUD
+          onOpenDrawer={openDrawer}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === 'graphite' ? 'paper' : 'graphite'))}
+        />
         <main ref={mainRef} className="app-content" key={viewKey} tabIndex={-1}>
           <RoutedView />
         </main>
         <footer className="app-footer">
-          <span>RatioPrima · matemática del cursillo de ingreso 2027</span>
+          <span>RatioPrima · estudio láser 3D para matemática del ingreso 2027</span>
           <span>
-            <Icon name="laser" size={12} /> 8 mundos · 32 misiones · 60 días
+            <Icon name="laser" size={12} /> 8 mundos · 32 misiones · chat solo matemática
           </span>
         </footer>
       </div>
       <MobileNav />
       <Toasts />
       <LevelUpModal />
-      <SymbolsDrawer open={symbolsOpen} onClose={() => setSymbolsOpen(false)} />
+      <SymbolsDrawer
+        open={drawerOpen}
+        initialTab={drawerTab}
+        scene={tutorScene}
+        context={tutorContext}
+        externalPrompt={externalPrompt}
+        onClose={() => setDrawerOpen(false)}
+      />
     </div>
   );
 }

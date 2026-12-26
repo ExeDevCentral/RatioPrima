@@ -14,15 +14,20 @@
     "@types/react-dom": "^19.3.0",
     "astro": "^5.1.0",
     "katex": "^0.16.11",
+    "mafs": "^0.21.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "^6.0.1"
   },
   "devDependencies": {
     "@types/katex": "^0.16.7",
     "typescript": "^5.7.0"
   },
   "overrides": {
-    "@vitejs/plugin-react": "4.3.4"
+    "@vitejs/plugin-react": "4.3.4",
+    "use-resize-observer": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    }
   }
 }
-

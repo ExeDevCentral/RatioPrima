@@ -200,6 +200,16 @@ export default function ExamView() {
             >
               <Icon name="refresh" size={15} /> Reiniciar
             </button>
+            <button
+              className="btn btn-ghost btn-block"
+              onClick={() => {
+                submittedRef.current = false;
+                setConfirmOpen(false);
+                setPhase('setup');
+              }}
+            >
+              <Icon name="chevron" size={15} className="flip" /> Salir del simulacro
+            </button>
           </aside>
 
           <section className="panel exam-question">

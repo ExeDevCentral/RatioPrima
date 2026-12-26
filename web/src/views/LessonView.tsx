@@ -16,6 +16,7 @@ import MemoryAnchorCard from '../components/ui/MemoryAnchorCard';
 import LabRenderer, { LAB_META } from '../components/labs/LabRenderer';
 import Math3DScene from '../components/labs/Math3DScene';
 import GuidedAnimationStudio, { type StudioTopic } from '../components/labs/GuidedAnimationStudio';
+import { openMathTutor } from '../lib/tutorBridge';
 import { burstConfetti } from '../lib/fx';
 import { playClick, playCorrect, playLaser, playWrong } from '../lib/sfx';
 
@@ -32,6 +33,12 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 function studioTopicOf(worldId: string): StudioTopic {
   switch (worldId) {
+    case 'operaciones':
+      return 'operations';
+    case 'algebra':
+      return 'algebra';
+    case 'sistemas':
+      return 'systems';
     case 'trigonometria':
       return 'trig';
     case 'ecuaciones':
@@ -73,6 +80,7 @@ export default function LessonView() {
   const [justFinished, setJustFinished] = useState(false);
   const [activeTheory, setActiveTheory] = useState(0);
   const [activeStep, setActiveStep] = useState(0);
+  const [labMode, setLabMode] = useState<'sim' | 'studio'>('sim');
 
   useEffect(() => {
     setPhase('teoria');
@@ -85,6 +93,21 @@ export default function LessonView() {
     setActiveTheory(0);
     setActiveStep(0);
   }, [lesson.id]);
+
+  useEffect(() => {
+    if (phase !== 'teoria' || lesson.theory.length <= 1) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      if (event.key === 'ArrowRight') {
+        setActiveTheory((prev) => Math.min(lesson.theory.length - 1, prev + 1));
+      } else if (event.key === 'ArrowLeft') {
+        setActiveTheory((prev) => Math.max(0, prev - 1));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [phase, lesson.theory.length]);
 
   const totalQuestions = lesson.questions.length;
   const answeredCount = Object.keys(checked).length;
@@ -182,6 +205,23 @@ export default function LessonView() {
             <span><Icon name={meta.icon} size={14} /> Lab: {meta.name}</span>
             <span><Icon name="book" size={14} /> {lesson.source}</span>
             <span><Icon name="target" size={14} /> {totalQuestions} preguntas</span>
+            <button
+              type="button"
+              className="chip active"
+              style={{ marginTop: 6 }}
+              onClick={() =>
+                openMathTutor({
+                  tab: 'tutor',
+                  prompt: `Explicame fácil de qué se trata "${lesson.title}"`,
+                  context: {
+                    lessonTitle: lesson.title,
+                    activeFormula: lesson.formulas[0]
+                  }
+                })
+              }
+            >
+              <Icon name="brain" size={13} /> Preguntar al Tutor
+            </button>
           </div>
         </div>
       </header>
@@ -245,6 +285,41 @@ export default function LessonView() {
 
             <aside className="lesson-side">
               <section className="panel lesson-3d-panel" style={{ borderColor: `${color}44` }}>
+                <div className="lesson-3d-sync-bar">
+                  <span className="lesson-3d-sync-label">
+                    Sincronizado · Bloque {activeTheory + 1}/{lesson.theory.length}
+                  </span>
+                  <div className="lesson-3d-sync-actions">
+                    <button
+                      type="button"
+                      className="chip"
+                      disabled={activeTheory === 0}
+                      onClick={() => setActiveTheory((v) => Math.max(0, v - 1))}
+                      aria-label="Bloque teórico anterior"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="chip"
+                      disabled={activeTheory >= lesson.theory.length - 1}
+                      onClick={() => setActiveTheory((v) => Math.min(lesson.theory.length - 1, v + 1))}
+                      aria-label="Siguiente bloque teórico"
+                    >
+                      →
+                    </button>
+                    <button
+                      type="button"
+                      className="chip active"
+                      onClick={() => {
+                        playClick();
+                        setPhase('lab');
+                      }}
+                    >
+                      <Icon name="flask" size={13} /> Probar en Lab
+                    </button>
+                  </div>
+                </div>
                 <Math3DScene
                   lesson={lesson}
                   activeStep={activeTheory}
@@ -268,21 +343,6 @@ export default function LessonView() {
               </div>
             </section>
 
-            <section className="panel lesson-route-panel">
-              <div className="formula-panel-head">
-                <Icon name="route" size={16} />
-                <h3>Ruta de la misión</h3>
-              </div>
-              <ol className="mission-roadmap">
-                {PHASES.map((item) => (
-                  <li key={item.id} className={phase === item.id ? 'active' : ''} onClick={() => setPhase(item.id)}>
-                    <span><Icon name={item.icon} size={13} /></span>
-                    {item.label}
-                  </li>
-                ))}
-              </ol>
-            </section>
-
             <section className="panel lesson-source">
               <span className="eyebrow">Fuente</span>
               <strong>{lesson.source}</strong>
@@ -293,23 +353,47 @@ export default function LessonView() {
       ) : null}
 
       {phase === 'lab' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <section className="panel lesson-lab-panel" style={{ borderColor: `${color}33` }}>
-            <SectionTitle
-              eyebrow="Etapa 2 · Experimentar"
-              title={`Laboratorio: ${meta.name}`}
-              description={meta.blurb}
-            />
-            <LabRenderer lesson={lesson} />
-          </section>
-          <section className="panel" style={{ borderColor: `${color}33` }}>
-            <SectionTitle
-              eyebrow="Guía Animada HD (10s)"
-              title="Simulador interactivo a escala"
-              description="Seguí la animación de 10 segundos y jugá con los parámetros para fijar la intuición."
-            />
-            <GuidedAnimationStudio initialTopic={studioTopicOf(lesson.worldId)} />
-          </section>
+        <div className="lesson-lab-switch-wrap">
+          <div className="lab-mode-tabs" role="tablist" aria-label="Modo de laboratorio de la lección">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={labMode === 'sim'}
+              className={`lab-mode-tab ${labMode === 'sim' ? 'active' : ''}`}
+              onClick={() => setLabMode('sim')}
+            >
+              <Icon name="flask" size={15} /> Simulador del tema
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={labMode === 'studio'}
+              className={`lab-mode-tab ${labMode === 'studio' ? 'active' : ''}`}
+              onClick={() => setLabMode('studio')}
+            >
+              <Icon name="play" size={15} /> Película guiada 10s
+            </button>
+          </div>
+
+          {labMode === 'sim' ? (
+            <section className="panel lesson-lab-panel" role="tabpanel" style={{ borderColor: `${color}33` }}>
+              <SectionTitle
+                eyebrow="Etapa 2 · Experimentar"
+                title={`Laboratorio: ${meta.name}`}
+                description={meta.blurb}
+              />
+              <LabRenderer lesson={lesson} />
+            </section>
+          ) : (
+            <section className="panel" role="tabpanel" style={{ borderColor: `${color}33` }}>
+              <SectionTitle
+                eyebrow="Guía Animada HD (10s)"
+                title="Simulador interactivo a escala"
+                description="Seguí la animación de 10 segundos y jugá con los parámetros para fijar la intuición."
+              />
+              <GuidedAnimationStudio initialTopic={studioTopicOf(lesson.worldId)} />
+            </section>
+          )}
         </div>
       ) : null}
 

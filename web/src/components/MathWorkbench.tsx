@@ -157,15 +157,17 @@ export default function MathWorkbench() {
       <header style={{
         background: '#0d1117',
         borderBottom: '1px solid #30363d',
-        padding: '12px 24px',
+        padding: '12px 16px',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '12px',
         position: 'sticky',
         top: 0,
         zIndex: 100
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap', minWidth: 0, maxWidth: '100%' }}>
           <button
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
             style={{
@@ -181,8 +183,8 @@ export default function MathWorkbench() {
           >
             {isSidebarCollapsed ? '☰ Temario' : '◀ Colapsar'}
           </button>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: '18px' }}>⚙️</span>
               <span style={{ fontWeight: 700, fontSize: '16px', letterSpacing: '-0.3px', color: '#58a6ff' }}>
                 POLYMATH ZERO
@@ -210,13 +212,13 @@ export default function MathWorkbench() {
         </div>
 
         {/* Indicador de Progreso Global */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ textAlign: 'right' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', maxWidth: '100%' }}>
+          <div style={{ textAlign: 'left', minWidth: 0 }}>
             <div style={{ fontSize: '12px', color: '#8b949e' }}>
               Progreso: <strong style={{ color: '#3fb950' }}>{completedExercises.length}</strong> de <strong>{EXERCISES.length}</strong> lecciones ({progressPercentage}%)
             </div>
             <div style={{
-              width: '160px',
+              width: 'min(160px, 100%)',
               height: '6px',
               background: '#21262d',
               borderRadius: '3px',
@@ -253,14 +255,12 @@ export default function MathWorkbench() {
       </header>
 
       {/* Layout de 3 Columnas o Dual Panel Colapsable */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: isSidebarCollapsed ? '1fr 1.25fr' : '280px 1fr 1.25fr',
-        gap: '16px',
-        padding: '16px 20px',
-        flex: 1,
-        alignItems: 'start'
-      }}>
+      <div
+        className={`wb-grid ${isSidebarCollapsed ? 'collapsed' : ''}`}
+        style={{
+          alignItems: 'start'
+        }}
+      >
         {/* ========================================================
             COLUMNA 1: NAVEGACIÓN, TEMARIO & GLOSARIO
             ======================================================== */}
@@ -692,6 +692,8 @@ export default function MathWorkbench() {
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
                   background: '#161b22',
                   padding: '8px 12px',
                   borderRadius: '6px',
@@ -1065,10 +1067,12 @@ export default function MathWorkbench() {
       <footer style={{
         background: '#0d1117',
         borderTop: '1px solid #30363d',
-        padding: '10px 24px',
+        padding: '10px 16px',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: '8px',
         fontSize: '11px',
         color: '#8b949e'
       }}>
