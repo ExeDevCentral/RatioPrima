@@ -4588,3 +4588,462 @@ html[data-theme="paper"] .rt-code {
   background: rgba(148, 163, 184, 0.16);
   color: var(--ink, inherit);
 }
+
+
+/* === FormulaStoryDecoder: Traductor interactivo + Modo Cuento estilo reel === */
+.focus-story-dock {
+  position: relative;
+  z-index: 12;
+  margin: 0 12px 8px;
+  animation: fsdSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.focus-caption-formula.is-interactive {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.focus-caption-formula.is-interactive:hover,
+.focus-caption-formula.is-interactive.active {
+  border-color: var(--accent, #22d3ee);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.18);
+  transform: translateY(-1px);
+}
+
+.focus-formula-decode-hint {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.16);
+  color: var(--accent, #22d3ee);
+  white-space: nowrap;
+}
+
+.focus-caption-btn.is-story {
+  border-color: rgba(34, 211, 238, 0.4);
+  color: var(--accent, #22d3ee);
+}
+
+.focus-caption-btn.is-story.active {
+  background: rgba(34, 211, 238, 0.18);
+  border-color: var(--accent, #22d3ee);
+}
+
+.fsd-card {
+  background: var(--surface-2, rgba(15, 23, 42, 0.96));
+  border: 1px solid rgba(34, 211, 238, 0.32);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme='paper'] .fsd-card {
+  background: rgba(255, 252, 245, 0.98);
+  border-color: rgba(180, 83, 9, 0.28);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
+}
+
+.fsd-story-bars {
+  display: flex;
+  gap: 5px;
+}
+
+.fsd-story-bar {
+  flex: 1;
+  height: 4px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.fsd-story-bar span {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #22d3ee, #fbbf24);
+  border-radius: inherit;
+}
+
+.fsd-story-bar.done span {
+  width: 100%;
+}
+
+.fsd-story-bar.active span {
+  width: 100%;
+}
+
+.fsd-story-bar.active.playing span {
+  width: 0%;
+  animation-name: fsdBarFill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.fsd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fsd-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.fsd-badge {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.32);
+}
+
+[data-theme='paper'] .fsd-badge {
+  color: #b45309;
+  background: rgba(217, 119, 6, 0.12);
+}
+
+.fsd-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fsd-ctrl-btn {
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.fsd-ctrl-btn:hover {
+  border-color: var(--accent, #22d3ee);
+  background: rgba(34, 211, 238, 0.1);
+}
+
+.fsd-ctrl-btn.is-playing {
+  border-color: rgba(34, 211, 238, 0.5);
+  background: rgba(34, 211, 238, 0.14);
+}
+
+.fsd-ctrl-btn.icon {
+  padding: 4px 8px;
+}
+
+.fsd-token-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fsd-token-pill {
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+  color: inherit;
+  border-radius: 10px;
+  padding: 6px 11px;
+  cursor: pointer;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.fsd-token-pill code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.fsd-token-pill:hover {
+  border-color: rgba(34, 211, 238, 0.55);
+  transform: translateY(-1px);
+}
+
+.fsd-token-pill.active {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.18);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22);
+  transform: translateY(-2px) scale(1.03);
+}
+
+[data-theme='paper'] .fsd-token-pill.active {
+  border-color: #c2410c;
+  background: rgba(234, 88, 12, 0.12);
+  box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18);
+}
+
+.fsd-stage {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.07);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  animation: fsdPopIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fsd-visual-box {
+  width: 96px;
+  height: 70px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-theme='paper'] .fsd-visual-box {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+.fsd-svg {
+  width: 88px;
+  height: 64px;
+}
+
+.fsd-svg-outer {
+  fill: rgba(34, 211, 238, 0.12);
+  stroke: #22d3ee;
+  stroke-width: 2;
+}
+
+.fsd-svg-mid {
+  fill: rgba(192, 132, 252, 0.16);
+  stroke: #c084fc;
+  stroke-width: 2;
+  animation: fsdPulse 2.2s ease-in-out infinite;
+}
+
+.fsd-svg-inner {
+  fill: rgba(45, 212, 191, 0.24);
+  stroke: #2dd4bf;
+  stroke-width: 2;
+}
+
+.fsd-svg-axis {
+  stroke: rgba(148, 163, 184, 0.55);
+  stroke-width: 1.6;
+}
+
+.fsd-svg-car {
+  fill: rgba(56, 189, 248, 0.22);
+  stroke: #38bdf8;
+  stroke-width: 2;
+  animation: fsdFloatY 2.4s ease-in-out infinite;
+}
+
+.fsd-svg-slice {
+  fill: rgba(251, 191, 36, 0.34);
+  stroke: #fbbf24;
+  stroke-width: 2;
+  transform-origin: 44px 32px;
+  animation: fsdSlicePop 2.2s ease-in-out infinite;
+}
+
+.fsd-svg-gate {
+  stroke: #fbbf24;
+  stroke-width: 3;
+  stroke-dasharray: 4 3;
+}
+
+.fsd-svg-dot-pass {
+  fill: #2dd4bf;
+}
+
+.fsd-svg-dot-muted {
+  fill: rgba(148, 163, 184, 0.45);
+}
+
+.fsd-svg-dot-hop {
+  fill: #22d3ee;
+  animation: fsdFloatY 1.8s ease-in-out infinite;
+}
+
+.fsd-svg-arrow {
+  stroke: #2dd4bf;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.fsd-svg-danger-ring {
+  fill: rgba(248, 113, 113, 0.14);
+  stroke: #f87171;
+  stroke-width: 2.5;
+  animation: fsdPulse 1.8s ease-in-out infinite;
+}
+
+.fsd-svg-danger-slash {
+  stroke: #f87171;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.fsd-svg-rope {
+  stroke: #fbbf24;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.fsd-svg-label {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  fill: currentColor;
+}
+
+.fsd-svg-mini {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 9px;
+  font-weight: 600;
+  fill: currentColor;
+  opacity: 0.85;
+}
+
+.fsd-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fsd-reads-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fsd-pill-code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.86rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(34, 211, 238, 0.16);
+  color: var(--accent, #22d3ee);
+}
+
+.fsd-reads-spoken {
+  font-size: 0.88rem;
+}
+
+.fsd-meaning {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.42;
+}
+
+.fsd-story-quote {
+  margin: 2px 0 0;
+  padding: 6px 9px;
+  border-left: 3px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.08);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.fsd-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.24);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.fsd-foot-line span,
+.fsd-foot-tip span {
+  font-weight: 700;
+  color: var(--accent, #22d3ee);
+  margin-right: 4px;
+}
+
+.fsd-foot-tip span {
+  color: #fbbf24;
+}
+
+[data-theme='paper'] .fsd-foot-tip span {
+  color: #b45309;
+}
+
+@keyframes fsdBarFill {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+@keyframes fsdSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fsdPopIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fsdFloatY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes fsdSlicePop {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(4px, -4px); }
+}
+
+@keyframes fsdPulse {
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  .fsd-stage {
+    grid-template-columns: 1fr;
+  }
+  .fsd-visual-box {
+    width: 100%;
+    height: 68px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-story-dock,
+  .fsd-stage,
+  .fsd-story-bar.active.playing span,
+  .fsd-svg-mid,
+  .fsd-svg-car,
+  .fsd-svg-slice,
+  .fsd-svg-dot-hop,
+  .fsd-svg-danger-ring {
+    animation: none !important;
+  }
+}

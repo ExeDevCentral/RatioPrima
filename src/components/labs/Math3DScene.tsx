@@ -25,6 +25,7 @@ import FocusCompanionRail, { type FocusTab } from './FocusCompanionRail';
 import SceneMafs2D from './SceneMafs2D';
 import ThreeMathStage from './ThreeMathStage';
 import { getSceneSymbols } from '../../data/sceneSymbols';
+import FormulaStoryDecoder from '../ui/FormulaStoryDecoder';
 
 export { SCENE_BUILD_STEPS, SCENE_META, SCENE_ORDER, sceneBuildStepForLesson, sceneForLesson };
 export type { Scene3DKind };
@@ -306,6 +307,7 @@ export default function Math3DScene({
   const [primerMode, setPrimerMode] = useState<FocusTab>('explain');
   const [controlsOpen, setControlsOpen] = useState<boolean>(false);
   const [whyOpen, setWhyOpen] = useState<boolean>(false);
+  const [storyOpen, setStoryOpen] = useState<boolean>(false);
   const [peekSymbol, setPeekSymbol] = useState<string | null>(null);
   const [primerPrompt, setPrimerPrompt] = useState<{ id: number; text: string } | null>(null);
 
@@ -1981,6 +1983,28 @@ export default function Math3DScene({
               </div>
             ) : null}
 
+            {storyOpen ? (
+              <div className="focus-story-dock">
+                <FormulaStoryDecoder
+                  title={activeSt?.title ?? meta.title}
+                  tokens={
+                    activeSt?.symbolBreakdown && activeSt.symbolBreakdown.length > 0
+                      ? activeSt.symbolBreakdown
+                      : topicSymbols.slice(0, 6).map((sym) => ({
+                          symbol: sym.token,
+                          reads: sym.reads,
+                          meaning: sym.simple,
+                          story: sym.example ? `Ejemplo: ${sym.example}` : undefined
+                        }))
+                  }
+                  howToRead={activeSt?.howToRead}
+                  howToLearn={activeSt?.howToLearn}
+                  autoPlay
+                  onClose={() => setStoryOpen(false)}
+                />
+              </div>
+            ) : null}
+
             <div className="focus-bottom-caption">
               <div className="focus-caption-main">
                 <div className="focus-caption-step-row">
@@ -2002,9 +2026,19 @@ export default function Math3DScene({
                   <strong className="focus-caption-title">{activeSt?.title ?? meta.title}</strong>
                 </div>
                 <div className="focus-caption-detail">
-                  <span className="focus-caption-formula">
+                  <button
+                    type="button"
+                    className={`focus-caption-formula is-interactive ${storyOpen ? 'active' : ''}`}
+                    title="Tocá para traducir esta fórmula símbolo por símbolo (Modo cuento animado)"
+                    onClick={() => {
+                      setWhyOpen(false);
+                      setControlsOpen(false);
+                      setStoryOpen((v) => !v);
+                    }}
+                  >
                     <KaTeXInline math={activeSt?.formula ?? (activeFormula ?? liveFormula.masterLatex)} />
-                  </span>
+                    <span className="focus-formula-decode-hint">{storyOpen ? '✕' : '▶ traducir'}</span>
+                  </button>
                   <span className="focus-caption-text">
                     <em className="focus-why-tag">Por qué:</em> {activeSt?.kidText ?? meta.plainSummary}
                     {activeSt?.howToRead ? (
@@ -2047,9 +2081,21 @@ export default function Math3DScene({
               <div className="focus-caption-actions">
                 <button
                   type="button"
+                  className={`focus-caption-btn is-story ${storyOpen ? 'active' : ''}`}
+                  onClick={() => {
+                    setWhyOpen(false);
+                    setControlsOpen(false);
+                    setStoryOpen((v) => !v);
+                  }}
+                >
+                  {storyOpen ? 'Cerrar cuento' : '▶ Traducir cuento'}
+                </button>
+                <button
+                  type="button"
                   className={`focus-caption-btn is-why ${whyOpen ? 'active' : ''}`}
                   onClick={() => {
                     setControlsOpen(false);
+                    setStoryOpen(false);
                     setWhyOpen((v) => !v);
                   }}
                 >
@@ -2060,6 +2106,7 @@ export default function Math3DScene({
                   className={`focus-caption-btn ${controlsOpen ? 'active' : ''}`}
                   onClick={() => {
                     setWhyOpen(false);
+                    setStoryOpen(false);
                     setControlsOpen((v) => !v);
                   }}
                 >

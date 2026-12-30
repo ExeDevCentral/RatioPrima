@@ -11,9 +11,27 @@ export type Scene3DKind =
   | 'planes3d'
   | 'wave3d';
 
+export type StoryVisualKind =
+  | 'boxes'
+  | 'elevator'
+  | 'pizza'
+  | 'filter'
+  | 'belong'
+  | 'forbidZero'
+  | 'rope'
+  | 'cube'
+  | 'triangle'
+  | 'wave';
+
 export interface SceneFormulaToken {
   symbol: string;
+  /** Cómo se dice en voz alta este bloque específico. */
+  reads?: string;
   meaning: string;
+  /** Mini-cuento cotidiano estilo reel educativo. */
+  story?: string;
+  /** Micro-ilustración SVG animada asociada. */
+  visual?: StoryVisualKind;
 }
 
 export interface SceneBuildStep {
@@ -79,10 +97,34 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       howToRead:
         '«Los naturales (1, 2, 3…) están adentro de los naturales con cero (0, 1, 2…)».',
       symbolBreakdown: [
-        { symbol: 'ℕ', meaning: 'Naturales: los números para contar desde el 1.' },
-        { symbol: '{ … }', meaning: 'Llaves: significan "el conjunto formado por…".' },
-        { symbol: '⊂', meaning: '"Está incluido en" (la cajita de la izquierda entra adentro de la derecha).' },
-        { symbol: 'ℕ₀', meaning: 'Los mismos naturales, pero sumando el 0.' }
+        {
+          symbol: 'ℕ',
+          reads: 'Números naturales',
+          meaning: 'Los números para contar cosas reales desde el 1.',
+          story: 'Imaginá un pastor hace 5.000 años contando ovejas con piedras: 1, 2, 3… Todavía no necesitaba el cero ni los negativos.',
+          visual: 'boxes'
+        },
+        {
+          symbol: '{ 1, 2, 3, … }',
+          reads: 'El conjunto formado por 1, 2, 3 y sigue',
+          meaning: 'Las llaves son una bolsa donde metemos esos números; los tres puntos indican que nunca termina.',
+          story: 'Pensá las llaves { } como una mochila con cierre: todo lo que está adentro pertenece al club.',
+          visual: 'belong'
+        },
+        {
+          symbol: '⊂',
+          reads: 'está incluido en',
+          meaning: 'La caja de la izquierda entra entera adentro de la caja de la derecha.',
+          story: 'Como muñecas rusas (matrioshkas): si metés todos los naturales en una caja un poquito más grande que también trae el 0, entran todos sin sobrar ninguno.',
+          visual: 'boxes'
+        },
+        {
+          symbol: 'ℕ₀',
+          reads: 'Naturales con cero',
+          meaning: 'Los mismos naturales, pero agregando el 0 para poder decir "no queda nada".',
+          story: 'Cuando vendiste todas las manzanas del cajón necesitás un símbolo para "vacío": ahí aparece el 0 y nace ℕ₀.',
+          visual: 'elevator'
+        }
       ],
       howToLearn: 'Pensalo como 2 cajas: ℕ es contar manzanas (1, 2, 3…); ℕ₀ agrega "tengo 0 manzanas".'
     },
@@ -95,9 +137,27 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       howToRead:
         '«Los naturales están adentro de los enteros ℤ, que son los negativos, el cero y los positivos sin decimales».',
       symbolBreakdown: [
-        { symbol: '⊂', meaning: 'Todo número natural también es entero.' },
-        { symbol: 'ℤ', meaning: 'Enteros (del alemán Zahl, "número"): sin coma ni fracción.' },
-        { symbol: '…', meaning: 'Sigue hasta el infinito para los dos lados.' }
+        {
+          symbol: 'ℕ ⊂ ℤ',
+          reads: 'Los naturales están adentro de los enteros',
+          meaning: 'Todo número natural (1, 2, 3…) también es un número entero.',
+          story: 'Si vivís en el piso 3 de un edificio, seguís estando adentro del edificio completo (que además tiene subsuelos).',
+          visual: 'boxes'
+        },
+        {
+          symbol: 'ℤ',
+          reads: 'Conjunto de los enteros',
+          meaning: 'Viene del alemán "Zahl" (número). Incluye positivos, cero y negativos sin coma.',
+          story: 'Subí a un ascensor: arriba tenés +1, +2, +3; en el medio planta baja (0); y abajo los subsuelos -1, -2, -3.',
+          visual: 'elevator'
+        },
+        {
+          symbol: '{ …, -2, -1, 0, 1, 2, … }',
+          reads: 'desde menos infinito hasta más infinito, de a uno',
+          meaning: 'Son saltos exactos de 1 en 1, sin números cortados por la mitad.',
+          story: 'El ascensor nunca frena en el piso 1,5: siempre para en pisos enteros.',
+          visual: 'elevator'
+        }
       ],
       howToLearn: 'Recordá ℤ como un ascensor: pisos positivos arriba, planta baja (0) y subsuelos (-1, -2…).'
     },
@@ -110,11 +170,48 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       howToRead:
         '«Los enteros están adentro de ℚ, que es el conjunto de todas las fracciones p dividido q, tal que p y q son enteros y el de abajo (q) no es cero».',
       symbolBreakdown: [
-        { symbol: 'ℤ ⊂ ℚ', meaning: 'Todo entero también es fracción (ej: 3 = 3/1).' },
-        { symbol: 'ℚ', meaning: 'Racionales (de "Quotient" / cociente = división).' },
-        { symbol: '{ p/q | … }', meaning: 'La barra vertical "|" se lee "tal que" y pone las reglas.' },
-        { symbol: 'p, q ∈ ℤ', meaning: '"p y q pertenecen a los enteros" (arriba y abajo van enteros).' },
-        { symbol: 'q ≠ 0', meaning: 'El denominador (el de abajo) NUNCA puede ser 0.' }
+        {
+          symbol: 'ℤ ⊂ ℚ',
+          reads: 'Los enteros están adentro de los racionales',
+          meaning: 'Todo entero también se puede escribir como fracción poniéndole un 1 abajo (ej: 3 = 3/1).',
+          story: 'Una pizza entera sin cortar sigue siendo una fracción: es 1 porción de tamaño 1 (1/1). Por eso los enteros entran en ℚ.',
+          visual: 'boxes'
+        },
+        {
+          symbol: 'ℚ',
+          reads: 'Conjunto de los racionales',
+          meaning: 'La Q viene de "Quotient" (cociente = resultado de dividir).',
+          story: 'Cuando 4 amigos quieren repartir 1 pizza en partes iguales, los enteros ya no alcanzan: nace 1/4.',
+          visual: 'pizza'
+        },
+        {
+          symbol: '{ p/q',
+          reads: 'el conjunto de todas las fracciones p sobre q',
+          meaning: 'Define la "forma" que tiene cada miembro del club: un número arriba (p) dividido por otro abajo (q).',
+          story: 'Arriba (p) cuántas porciones agarrás; abajo (q) en cuántos pedazos iguales cortaste la pizza.',
+          visual: 'pizza'
+        },
+        {
+          symbol: '|',
+          reads: 'tal que',
+          meaning: 'La barra vertical abre la lista de condiciones obligatorias.',
+          story: 'Imaginá un portero en la puerta del club ℚ: deja pasar fracciones SOLO SI cumplen las dos reglas de la derecha.',
+          visual: 'filter'
+        },
+        {
+          symbol: 'p, q ∈ ℤ',
+          reads: 'p y q pertenecen a los enteros',
+          meaning: 'Tanto el de arriba como el de abajo tienen que ser números enteros (positivos, negativos o cero arriba).',
+          story: 'Regla 1 del portero: "Arriba y abajo traeme números enteros limpios, como -3 y 4".',
+          visual: 'belong'
+        },
+        {
+          symbol: 'q ≠ 0 }',
+          reads: 'y q distinto de cero',
+          meaning: 'El denominador (el de abajo) NUNCA puede ser 0.',
+          story: 'Regla 2 del portero: "¿En 0 pedazos querés cortar la pizza? ¡Imposible! Dividir por cero rompe la matemática."',
+          visual: 'forbidZero'
+        }
       ],
       howToLearn:
         'Traducilo siempre en 3 palabras: "Fracción de enteros, abajo ≠ 0". Probá con ejemplos: 1/2, -3/4 y 5 (= 5/1) entran; 4/0 NO existe.'
@@ -128,10 +225,34 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       howToRead:
         '«La distancia de x hasta el centro c es menor o igual que r, si y solo si x queda entre c - r y c + r».',
       symbolBreakdown: [
-        { symbol: '|x - c|', meaning: 'Módulo: distancia sin signo entre x y el centro c.' },
-        { symbol: '≤', meaning: '"Menor o igual que" (incluye el borde).' },
-        { symbol: '⟺', meaning: '"Si y solo si": decir lo de la izquierda es exactamente igual a decir lo de la derecha.' },
-        { symbol: 'c - r ≤ x ≤ c + r', meaning: 'x está atrapado en el intervalo desde c - r hasta c + r.' }
+        {
+          symbol: '|x - c|',
+          reads: 'Módulo de x menos c (distancia)',
+          meaning: 'Mide cuántos pasos separan a x del centro c, siempre en positivo.',
+          story: 'Si estás en el km 2 y tu casa está en el km 5, estás a 3 km de distancia (nunca decís "a -3 km").',
+          visual: 'rope'
+        },
+        {
+          symbol: '≤ r',
+          reads: 'es menor o igual que el radio r',
+          meaning: 'No te podés alejar más de r pasos (y justo a r pasos todavía vale).',
+          story: 'Atás una cuerda de largo r al poste c: te podés mover libre mientras la cuerda no se corte.',
+          visual: 'rope'
+        },
+        {
+          symbol: '⟺',
+          reads: 'si y solo si',
+          meaning: 'Flecha doble: lo de la izquierda y lo de la derecha significan exactamente lo mismo.',
+          story: 'Es un puente de ida y vuelta: decir "estoy a menos de 3 cuadras de casa" es idéntico a decir "estoy entre 3 cuadras a la izquierda y 3 a la derecha".',
+          visual: 'filter'
+        },
+        {
+          symbol: 'c - r ≤ x ≤ c + r',
+          reads: 'x está entre c menos r y c más r',
+          meaning: 'Es la traducción directa en intervalo: borde izquierdo c - r y borde derecho c + r.',
+          story: 'Así desarmás cualquier módulo en 1 segundo para resolver inecuaciones de examen.',
+          visual: 'rope'
+        }
       ],
       howToLearn:
         'Pensalo como una cuerda de largo r atada al centro c: podés caminar r pasos a la izquierda (c - r) o r pasos a la derecha (c + r).'
