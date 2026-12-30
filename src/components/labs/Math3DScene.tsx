@@ -298,7 +298,8 @@ export default function Math3DScene({
   const [paramB, setParamB] = useState<number>(meta.defaultB);
   const [autoRotate, setAutoRotate] = useState<boolean>(!guided);
   const [buildStep, setBuildStep] = useState<number>(guided ? sceneStep : 0);
-  const [autoBuild, setAutoBuild] = useState<boolean>(!guided);
+  // Ritmo humano por defecto: los pasos NO avanzan solos hasta que el alumno toque "Siguiente →" o active Play.
+  const [autoBuild, setAutoBuild] = useState<boolean>(false);
   const [speed, setSpeed] = useState<SpeedMode>('1x');
   const [manualScrub, setManualScrub] = useState<number | null>(null);
   const [progressPct, setProgressPct] = useState<number>(0);
@@ -327,20 +328,31 @@ export default function Math3DScene({
       typeof window !== 'undefined' &&
       (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
         document.documentElement.classList.contains('reduce-motion'));
-    setAutoBuild(!guided && !prefersReduced);
+    setAutoBuild(false);
     setAutoRotate(!guided && !prefersReduced);
     onKindChange?.(kind);
   }, [kind, guided, onKindChange]);
 
-  // Auto-draw steps one by one inside Focus Studio (works for both 3D WebGL & 2D Mafs)
+  // Auto-avance solo si el alumno lo activa explícitamente; se pausa si abre lectura, "por qué" o controles.
   useEffect(() => {
-    if (!focusStudio || !autoBuild || guided || buildSteps.length <= 1) return;
-    const intervalMs = speed === '0.5x' ? 6200 : speed === '1.8x' ? 2800 : 4200;
+    if (
+      !focusStudio ||
+      !autoBuild ||
+      guided ||
+      storyOpen ||
+      whyOpen ||
+      controlsOpen ||
+      primerMode !== 'explain' ||
+      buildSteps.length <= 1
+    ) {
+      return;
+    }
+    const intervalMs = speed === '0.5x' ? 14000 : speed === '1.8x' ? 6500 : 10000;
     const id = window.setInterval(() => {
       setBuildStep((prev) => (prev + 1) % buildSteps.length);
     }, intervalMs);
     return () => window.clearInterval(id);
-  }, [focusStudio, autoBuild, guided, buildSteps.length, speed]);
+  }, [focusStudio, autoBuild, guided, storyOpen, whyOpen, controlsOpen, primerMode, buildSteps.length, speed]);
 
   useEffect(() => {
     if (!guided) return;
@@ -458,6 +470,7 @@ export default function Math3DScene({
   };
 
   const selectStep = (idx: number) => {
+    setAutoBuild(false);
     setBuildStep(idx);
     setManualScrub(null);
     stepStartRef.current = typeof performance !== 'undefined' ? performance.now() : 0;
