@@ -307,6 +307,237 @@ function RopeScene() {
   );
 }
 
+function PowersScene() {
+  const [base, setBase] = useState(3);
+  const [dim, setDim] = useState<1 | 2 | 3>(2);
+  const value = Math.pow(base, dim);
+
+  return (
+    <div className="fsd-toy">
+      <div className="fsd-powers-stage">
+        {dim === 1 ? (
+          <div className="fsd-pow-row">
+            {Array.from({ length: base }).map((_, i) => (
+              <span key={i} className="fsd-pow-block" />
+            ))}
+          </div>
+        ) : dim === 2 ? (
+          <div
+            className="fsd-pow-grid"
+            style={{ gridTemplateColumns: `repeat(${base}, 26px)` }}
+          >
+            {Array.from({ length: base * base }).map((_, i) => (
+              <span key={i} className="fsd-pow-block is-sq" />
+            ))}
+          </div>
+        ) : (
+          <div className="fsd-pow-cube-summary">
+            <strong>{value} cubitos</strong>
+            <span>{base} capas de {base} × {base}</span>
+          </div>
+        )}
+        <div className="fsd-pow-readout">
+          <strong>{base}{dim === 1 ? '¹' : dim === 2 ? '²' : '³'} = {value}</strong>
+          <span>
+            {dim === 1
+              ? `Línea de ${base}`
+              : dim === 2
+                ? `Cuadrado de ${base}×${base} (√${value} = ${base})`
+                : `Cubo de ${base}×${base}×${base} (∛${value} = ${base})`}
+          </span>
+        </div>
+      </div>
+      <div className="fsd-toy-bar">
+        <div className="fsd-toy-btn-group">
+          {([2, 3, 4] as const).map((b) => (
+            <button
+              key={b}
+              type="button"
+              className={`fsd-toy-btn ${base === b ? '' : 'secondary'}`}
+              onClick={() => setBase(b)}
+            >
+              Lado {b}
+            </button>
+          ))}
+        </div>
+        <div className="fsd-toy-btn-group">
+          {([1, 2, 3] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={`fsd-toy-btn ${dim === d ? '' : 'secondary'}`}
+              onClick={() => setDim(d)}
+            >
+              a{d === 1 ? '¹' : d === 2 ? '²' : '³'}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TriangleScene() {
+  const [picked, setPicked] = useState<'H' | 'CO' | 'CA'>('H');
+  const info: Record<'H' | 'CO' | 'CA', { title: string; text: string }> = {
+    H: { title: 'Hipotenusa H = 5', text: 'Es el atajo diagonal frente al ángulo de 90°. 3² + 4² = 25 → √25 = 5.' },
+    CO: { title: 'Cateto Opuesto CO = 4', text: 'Está enfrente del ángulo α. Mide la altura vertical.' },
+    CA: { title: 'Cateto Adyacente CA = 3', text: 'Toca al ángulo α. Es la base apoyada en el piso.' }
+  };
+
+  return (
+    <div className="fsd-toy">
+      <div className="fsd-tri-stage">
+        <svg viewBox="0 0 240 150" className="fsd-tri-svg" aria-hidden="true">
+          <polygon points="36,126 196,126 196,26" className="fsd-tri-fill" />
+          <line x1="36" y1="126" x2="196" y2="26" className={`fsd-tri-edge ${picked === 'H' ? 'active-h' : ''}`} />
+          <line x1="196" y1="126" x2="196" y2="26" className={`fsd-tri-edge ${picked === 'CO' ? 'active-co' : ''}`} />
+          <line x1="36" y1="126" x2="196" y2="126" className={`fsd-tri-edge ${picked === 'CA' ? 'active-ca' : ''}`} />
+          <rect x="180" y="110" width="16" height="16" fill="none" stroke="#64748b" strokeWidth="2" />
+          <text x="104" y="66" className="fsd-tri-lbl">H = 5</text>
+          <text x="206" y="80" className="fsd-tri-lbl">4</text>
+          <text x="112" y="144" className="fsd-tri-lbl">3</text>
+        </svg>
+        <div className="fsd-tri-copy">
+          <strong>{info[picked].title}</strong>
+          <p>{info[picked].text}</p>
+        </div>
+      </div>
+      <div className="fsd-toy-bar">
+        <div className="fsd-toy-btn-group">
+          {(['H', 'CO', 'CA'] as const).map((side) => (
+            <button
+              key={side}
+              type="button"
+              className={`fsd-toy-btn ${picked === side ? '' : 'secondary'}`}
+              onClick={() => setPicked(side)}
+            >
+              Ver {side}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BinomScene() {
+  const [split, setSplit] = useState(true);
+
+  return (
+    <div className="fsd-toy">
+      <div className={`fsd-binom-grid ${split ? 'is-split' : ''}`}>
+        <div className="fsd-binom-piece is-a2">a²</div>
+        <div className="fsd-binom-piece is-ab">ab</div>
+        <div className="fsd-binom-piece is-ab">ab</div>
+        <div className="fsd-binom-piece is-b2">b²</div>
+      </div>
+      <div className="fsd-toy-bar">
+        <button type="button" className="fsd-toy-btn" onClick={() => setSplit((v) => !v)}>
+          {split ? 'Juntar el cuadrado (a+b)²' : 'Desarmar en 4 piezas'}
+        </button>
+        <span className="fsd-toy-caption">Por eso (a+b)² = a² + 2ab + b² (siempre están los 2 rectángulos ab).</span>
+      </div>
+    </div>
+  );
+}
+
+function ParabolaScene() {
+  const [shift, setShift] = useState<-1 | 0 | 1>(-1);
+  const label =
+    shift < 0
+      ? 'Δ > 0: la U cruza el piso en 2 puntos (2 raíces reales).'
+      : shift === 0
+        ? 'Δ = 0: apenas toca el piso en 1 punto (raíz doble).'
+        : 'Δ < 0: flota arriba del piso (0 raíces reales).';
+
+  const yOffset = shift < 0 ? 18 : shift === 0 ? 0 : -24;
+
+  return (
+    <div className="fsd-toy">
+      <div className="fsd-para-stage">
+        <svg viewBox="0 0 280 130" className="fsd-para-svg" aria-hidden="true">
+          <line x1="20" y1="92" x2="260" y2="92" stroke="#94a3b8" strokeWidth="2.5" />
+          <path
+            d={`M 55 ${16 + yOffset} Q 140 ${168 + yOffset} 225 ${16 + yOffset}`}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth="4"
+            strokeLinecap="round"
+            style={{ transition: 'd 260ms ease' }}
+          />
+          {shift < 0 ? (
+            <>
+              <circle cx="96" cy="92" r="6" fill="#16a34a" />
+              <circle cx="184" cy="92" r="6" fill="#16a34a" />
+            </>
+          ) : shift === 0 ? (
+            <circle cx="140" cy="92" r="6" fill="#d97706" />
+          ) : null}
+        </svg>
+        <p className="fsd-para-caption">{label}</p>
+      </div>
+      <div className="fsd-toy-bar">
+        <div className="fsd-toy-btn-group">
+          <button type="button" className={`fsd-toy-btn ${shift === -1 ? '' : 'secondary'}`} onClick={() => setShift(-1)}>
+            2 cruces (Δ &gt; 0)
+          </button>
+          <button type="button" className={`fsd-toy-btn ${shift === 0 ? '' : 'secondary'}`} onClick={() => setShift(0)}>
+            1 toque (Δ = 0)
+          </button>
+          <button type="button" className={`fsd-toy-btn ${shift === 1 ? '' : 'secondary'}`} onClick={() => setShift(1)}>
+            Flotando (Δ &lt; 0)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CrossingScene() {
+  const [mode, setMode] = useState<'cross' | 'parallel' | 'same'>('cross');
+  const desc =
+    mode === 'cross'
+      ? 'Se cruzan en una esquina: 1 sola solución (x, y).'
+      : mode === 'parallel'
+        ? 'Son paralelas como vías de tren: nunca se tocan (sin solución).'
+        : 'Son la misma calle dibujada dos veces: infinitas soluciones.';
+
+  return (
+    <div className="fsd-toy">
+      <div className="fsd-para-stage">
+        <svg viewBox="0 0 280 120" className="fsd-para-svg" aria-hidden="true">
+          <line x1="35" y1="95" x2="245" y2="25" stroke="#2563eb" strokeWidth="4" strokeLinecap="round" />
+          {mode === 'cross' ? (
+            <>
+              <line x1="35" y1="28" x2="245" y2="92" stroke="#7c3aed" strokeWidth="4" strokeLinecap="round" />
+              <circle cx="140" cy="60" r="7" fill="#d97706" />
+            </>
+          ) : mode === 'parallel' ? (
+            <line x1="35" y1="112" x2="245" y2="42" stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />
+          ) : (
+            <line x1="35" y1="95" x2="245" y2="25" stroke="#16a34a" strokeWidth="4" strokeDasharray="8 6" strokeLinecap="round" />
+          )}
+        </svg>
+        <p className="fsd-para-caption">{desc}</p>
+      </div>
+      <div className="fsd-toy-bar">
+        <div className="fsd-toy-btn-group">
+          <button type="button" className={`fsd-toy-btn ${mode === 'cross' ? '' : 'secondary'}`} onClick={() => setMode('cross')}>
+            Se cruzan (1)
+          </button>
+          <button type="button" className={`fsd-toy-btn ${mode === 'parallel' ? '' : 'secondary'}`} onClick={() => setMode('parallel')}>
+            Paralelas (0)
+          </button>
+          <button type="button" className={`fsd-toy-btn ${mode === 'same' ? '' : 'secondary'}`} onClick={() => setMode('same')}>
+            Misma recta (∞)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function InteractiveVisual({ kind, symbol }: { kind?: StoryVisualKind; symbol: string }) {
   switch (kind) {
     case 'bag':
@@ -324,6 +555,16 @@ function InteractiveVisual({ kind, symbol }: { kind?: StoryVisualKind; symbol: s
       return <ForbidZeroScene />;
     case 'rope':
       return <RopeScene />;
+    case 'powers':
+      return <PowersScene />;
+    case 'triangle':
+      return <TriangleScene />;
+    case 'binom':
+      return <BinomScene />;
+    case 'parabola':
+      return <ParabolaScene />;
+    case 'crossing':
+      return <CrossingScene />;
     default:
       return (
         <div className="fsd-toy fsd-fallback-visual">

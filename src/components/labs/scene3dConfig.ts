@@ -20,8 +20,12 @@ export type StoryVisualKind =
   | 'belong'
   | 'forbidZero'
   | 'rope'
-  | 'cube'
+  | 'powers'
   | 'triangle'
+  | 'binom'
+  | 'parabola'
+  | 'crossing'
+  | 'cube'
   | 'wave';
 
 export interface SceneFormulaToken {
@@ -61,7 +65,32 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
         'Es el lado más largo y siempre está frente al ángulo recto de 90°. Acá además es el radio del círculo: el punto dorado la mantiene tensa.',
       formula: 'H = \\sqrt{\\textcolor{#38bdf8}{CA}^2 + \\textcolor{#ff6b6b}{CO}^2}',
       focusBadge: 'Hipotenusa',
-      laserColor: '#fbbf24'
+      laserColor: '#fbbf24',
+      howToRead: '«La hipotenusa H es igual a la raíz cuadrada de la suma de los dos catetos al cuadrado».',
+      symbolBreakdown: [
+        {
+          symbol: 'H',
+          reads: 'Hipotenusa (el camino más corto en diagonal)',
+          meaning: 'Es siempre el lado más largo del triángulo rectángulo, el que mira de frente a la esquina de 90°.',
+          story: 'Si caminás 3 cuadras al este y 4 al norte, el atajo en diagonal (H) mide 5 cuadras justas.',
+          visual: 'triangle'
+        },
+        {
+          symbol: 'CA² + CO²',
+          reads: 'Un cateto al cuadrado más el otro al cuadrado',
+          meaning: 'Armás un cuadrado sobre cada lado corto y sumás sus cuadraditos.',
+          story: 'Con lados 3 y 4: 3×3 = 9 cuadraditos, 4×4 = 16 cuadraditos. Juntos suman 25.',
+          visual: 'triangle'
+        },
+        {
+          symbol: '√( … )',
+          reads: 'Raíz cuadrada de todo eso',
+          meaning: 'Te devuelve el largo de un solo lado a partir del área total.',
+          story: 'Si el cuadrado grande tiene 25 cuadraditos, ¿cuánto mide su lado? 5. ¡Ese es Pitágoras!',
+          visual: 'powers'
+        }
+      ],
+      howToLearn: 'Acordate del trío mágico 3–4–5: 3² + 4² = 9 + 16 = 25, y √25 = 5.'
     },
     {
       title: '2. Los catetos CO y CA',
@@ -265,21 +294,61 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'Elevar a la 1 es dejar el número tal cual: es solo una línea de largo "a".',
       formula: '\\textcolor{#38bdf8}{a^{1} = a}\\quad\\text{(1D: longitud)}',
       focusBadge: 'Dimensión 1',
-      laserColor: '#38bdf8'
+      laserColor: '#38bdf8',
+      howToRead: '«a elevado a la 1 es igual a a».',
+      symbolBreakdown: [
+        {
+          symbol: 'a¹',
+          reads: 'a elevado a la uno',
+          meaning: 'Multiplicás el número una sola vez: queda igual.',
+          story: 'Es como poner una fila de ladrillos en el suelo: si a = 3, tenés una barra de 3 ladrillos.',
+          visual: 'powers'
+        }
+      ],
+      howToLearn: 'Cualquier número elevado a la 1 se queda intacto.'
     },
     {
       title: 'Paso 2: a² (Un cuadrado)',
       kidText: 'Elevar al cuadrado (a × a) arma un piso plano cuadrado de ancho "a" y alto "a".',
       formula: '\\textcolor{#c084fc}{a^{2} = a \\cdot a}\\quad\\text{(2D: área cuadrada)}',
       focusBadge: 'Dimensión 2',
-      laserColor: '#c084fc'
+      laserColor: '#c084fc',
+      howToRead: '«a al cuadrado es a por a».',
+      symbolBreakdown: [
+        {
+          symbol: 'a²',
+          reads: 'a al cuadrado',
+          meaning: 'El 2 chiquito arriba te dice "multiplicá a por sí mismo 2 veces" (nunca por 2).',
+          story: 'Si armás un patio cuadrado de 3 baldosas por 3 baldosas, necesitás 9 baldosas (3² = 9, no 6).',
+          visual: 'powers'
+        }
+      ],
+      howToLearn: 'Se llama "al cuadrado" porque literalmente dibuja un cuadrado de a × a.'
     },
     {
       title: 'Paso 3: a³ (Un cubo 3D)',
       kidText: 'Elevar al cubo (a × a × a) le da profundidad: ¡ahora tenés un dado o caja 3D!',
       formula: '\\textcolor{#fbbf24}{a^{3} = a \\cdot a \\cdot a} \\iff \\sqrt[3]{a^{3}} = a',
       focusBadge: 'Dimensión 3',
-      laserColor: '#fbbf24'
+      laserColor: '#fbbf24',
+      howToRead: '«a al cubo es a por a por a, y la raíz cúbica desarma ese cubo para devolverte el lado a».',
+      symbolBreakdown: [
+        {
+          symbol: 'a³',
+          reads: 'a al cubo',
+          meaning: 'Multiplicás a tres veces: ancho × alto × profundidad.',
+          story: 'Un cubo Rubik de 3×3×3 tiene 27 cubitos chiquitos adentro (3³ = 27).',
+          visual: 'powers'
+        },
+        {
+          symbol: '∛(a³) = a',
+          reads: 'Raíz cúbica de a al cubo es a',
+          meaning: 'La raíz es la pregunta al revés: si ya sabés cuántos cubitos hay, te dice cuánto mide un borde.',
+          story: 'Si una caja tiene 27 cubitos, la raíz cúbica te responde: cada lado mide 3.',
+          visual: 'powers'
+        }
+      ],
+      howToLearn: 'Potencia arma el cubo; raíz lo desarma para saber cuánto mide el lado.'
     }
   ],
   cube3d: [
@@ -288,7 +357,18 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'Arrancamos con un cubo de lado "a". Pero si el lado mide (a + b), todavía falta mucho volumen.',
       formula: '(a+b)^3 = \\textcolor{#38bdf8}{a^3} + \\dots',
       focusBadge: 'Núcleo a³',
-      laserColor: '#38bdf8'
+      laserColor: '#38bdf8',
+      howToRead: '«a más b al cubo empieza con el cubo grande a al cubo, pero le faltan piezas».',
+      symbolBreakdown: [
+        {
+          symbol: '(a + b)³',
+          reads: 'El cubo de a más b',
+          meaning: 'Significa agrandar el lado de un cubo sumándole un pedacito b.',
+          story: 'Si agrandás una caja en ancho, alto y profundidad, no solo aparece un cubito nuevo en la esquina: también hay que rellenar los costados.',
+          visual: 'binom'
+        }
+      ],
+      howToLearn: 'Nunca escribas (a+b)² = a² + b²: siempre faltan las piezas de los costados.'
     },
     {
       title: 'Pieza 2 (Verde): 3 placas planas a²b',
@@ -348,21 +428,54 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'La parábola representa el valor de ax² + bx + c mientras cambia x.',
       formula: 'f(x) = \\textcolor{#fbbf24}{ax^2 + bx + c}',
       focusBadge: 'Curva cuadrática',
-      laserColor: '#fbbf24'
+      laserColor: '#fbbf24',
+      howToRead: '«La altura de la curva se calcula con a por x al cuadrado, más b por x, más c».',
+      symbolBreakdown: [
+        {
+          symbol: 'ax² + bx + c',
+          reads: 'Fórmula de la parábola',
+          meaning: 'Dibuja una U (como la trayectoria de una pelota en el aire). El número c la sube o la baja.',
+          story: 'Si pateás una pelota hacia arriba, sube, llega a un punto máximo (el vértice) y vuelve a bajar formando una parábola.',
+          visual: 'parabola'
+        }
+      ],
+      howToLearn: 'Cuando veas x², imaginá siempre una curva en forma de U o arco.'
     },
     {
       title: 'Paso 2: El vértice y el eje',
       kidText: 'El vértice es el punto más alto o más bajo; el eje vertical muestra la simetría.',
       formula: 'x_v = -\\dfrac{b}{2a},\\quad \\Delta = b^2 - 4ac',
       focusBadge: 'Vértice y eje',
-      laserColor: '#38bdf8'
+      laserColor: '#38bdf8',
+      howToRead: '«El discriminante Δ (delta) nos avisa cuántas veces la parábola toca el piso».',
+      symbolBreakdown: [
+        {
+          symbol: 'Δ = b² - 4ac',
+          reads: 'Delta (el termómetro de raíces)',
+          meaning: 'Un solo número te anticipa si la curva corta el piso 2 veces, 1 vez o ninguna.',
+          story: 'Si Δ es positivo, la U atraviesa el piso en 2 puntos. Si es 0, apenas lo roza. Si es negativo, flota en el aire.',
+          visual: 'parabola'
+        }
+      ],
+      howToLearn: 'Δ > 0 son 2 cruces, Δ = 0 es 1 toque, Δ < 0 es 0 cruces reales.'
     },
     {
       title: 'Paso 3: Las raíces reales',
       kidText: 'Las raíces aparecen donde la parábola cruza el eje x; el discriminante anticipa cuántas hay.',
       formula: '\\textcolor{#2dd4bf}{x_{1,2} = \\dfrac{-b \\pm \\sqrt{\\Delta}}{2a}}',
       focusBadge: 'Raíces en y = 0',
-      laserColor: '#2dd4bf'
+      laserColor: '#2dd4bf',
+      howToRead: '«Las dos soluciones son menos b, más o menos la raíz de delta, todo dividido 2a».',
+      symbolBreakdown: [
+        {
+          symbol: '± √Δ',
+          reads: 'más o menos la raíz de delta',
+          meaning: 'El signo ± hace dos caminos: uno sumando (raíz derecha) y otro restando (raíz izquierda).',
+          story: 'Por eso una parábola simétrica suele cortar el piso en dos lugares a igual distancia del centro.',
+          visual: 'parabola'
+        }
+      ],
+      howToLearn: 'Primero calculá Δ; recién después hacé la cuenta con + y con -.'
     }
   ],
   rational3d: [
@@ -371,14 +484,36 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'La superficie muestra dónde el cociente es positivo (arriba) o negativo (abajo).',
       formula: 'f(x) = \\dfrac{x - r}{x - m}\\quad (\\textcolor{#2dd4bf}{+} \\text{ arriba},\\; \\textcolor{#fb923c}{-} \\text{ abajo})',
       focusBadge: 'Mapa de signos',
-      laserColor: '#2dd4bf'
+      laserColor: '#2dd4bf',
+      howToRead: '«Una división es positiva si arriba y abajo tienen el mismo signo, y negativa si tienen signos opuestos».',
+      symbolBreakdown: [
+        {
+          symbol: '(x - r) / (x - m)',
+          reads: 'Numerador dividido denominador',
+          meaning: 'El signo cambia justo cuando pasa por r (arriba da 0) o por m (abajo prohibido).',
+          story: 'Pensalo como cruzar dos puentes: cada vez que cruzás uno, el signo se da vuelta.',
+          visual: 'forbidZero'
+        }
+      ],
+      howToLearn: 'Siempre marcá primero el valor prohibido del denominador (x ≠ m).'
     },
     {
       title: 'Paso 2: El denominador nulo',
       kidText: 'La pared roja marca el valor prohibido: allí la expresión no está definida porque no se divide por cero.',
       formula: '\\text{Denominador } x - m = 0 \\implies \\textcolor{#ff6b6b}{x \\neq m}',
       focusBadge: 'Muro prohibido',
-      laserColor: '#ff6b6b'
+      laserColor: '#ff6b6b',
+      howToRead: '«Si x - m vale cero, entonces x nunca puede valer m».',
+      symbolBreakdown: [
+        {
+          symbol: 'x ≠ m',
+          reads: 'x distinto de m',
+          meaning: 'Ese número queda afuera del conjunto solución siempre, incluso si la desigualdad dice ≤ o ≥.',
+          story: 'Es una puerta tapiada con ladrillos: nadie puede pisar el valor que hace cero al denominador.',
+          visual: 'forbidZero'
+        }
+      ],
+      howToLearn: 'En el intervalo solución, el número prohibido siempre lleva paréntesis abierto ( ).'
     },
     {
       title: 'Paso 3: Raíz y solución',
@@ -394,7 +529,18 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'Cada ecuación lineal en dos incógnitas dibuja una recta; en 3D se extiende como un plano.',
       formula: '\\textcolor{#38bdf8}{E_1:\\; y = x + 0{,}5}',
       focusBadge: 'Plano 1',
-      laserColor: '#38bdf8'
+      laserColor: '#38bdf8',
+      howToRead: '«La primera ecuación dibuja una recta de puntos válidos».',
+      symbolBreakdown: [
+        {
+          symbol: 'E₁ y E₂',
+          reads: 'Dos rectas que buscan encontrarse',
+          meaning: 'Resolver un sistema es encontrar el punto exacto donde las dos rectas se cruzan.',
+          story: 'Imaginá dos calles en el mapa: el semáforo de la esquina donde se cruzan es la solución (x, y).',
+          visual: 'crossing'
+        }
+      ],
+      howToLearn: 'Un sistema 2×2 siempre es una de 3 historias: se cruzan (1 sol.), paralelas (0 sol.) o son la misma calle (∞).'
     },
     {
       title: 'Paso 2: Segunda ecuación',
@@ -408,7 +554,18 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'El cruce señala la solución única; planos paralelos no tienen cruce y coincidentes comparten infinitos puntos.',
       formula: '\\textcolor{#fbbf24}{x + 0{,}5 = m_2 x + b_2 \\implies (x^*, y^*)}',
       focusBadge: 'Recta intersección',
-      laserColor: '#fbbf24'
+      laserColor: '#fbbf24',
+      howToRead: '«Igualamos las dos rectas para encontrar el punto exacto (x*, y*) donde se cruzan».',
+      symbolBreakdown: [
+        {
+          symbol: '(x*, y*)',
+          reads: 'El punto de cruce',
+          meaning: 'Es el único par de números que cumple las dos ecuaciones a la vez.',
+          story: 'Es el lugar donde dos amigos caminando por calles distintas se encuentran a la misma hora.',
+          visual: 'crossing'
+        }
+      ],
+      howToLearn: 'Probá tu respuesta metiendo x e y en las DOS ecuaciones: si las dos dan bien, está 100% correcto.'
     }
   ],
   wave3d: [

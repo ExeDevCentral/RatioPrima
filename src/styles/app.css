@@ -5424,3 +5424,199 @@ html[data-theme="paper"] .rt-code {
     animation: none !important;
   }
 }
+
+/* 8-12. Juguetes interactivos de Potencias, Triángulo, Binomio, Parábola y Sistemas */
+.fsd-powers-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  min-height: 126px;
+  flex-wrap: wrap;
+}
+
+.fsd-pow-row {
+  display: flex;
+  gap: 6px;
+}
+
+.fsd-pow-grid {
+  display: grid;
+  gap: 5px;
+}
+
+.fsd-pow-block {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: #2563eb;
+  animation: fsdBounceIn 240ms ease both;
+}
+
+.fsd-pow-block.is-sq {
+  background: #7c3aed;
+}
+
+.fsd-pow-cube-summary {
+  padding: 16px 22px;
+  border-radius: 16px;
+  background: #fef3c7;
+  border: 2px solid #d97706;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.fsd-pow-cube-summary strong {
+  font-size: 1.45rem;
+  color: #b45309;
+}
+
+.fsd-pow-cube-summary span {
+  font-size: 0.9rem;
+  color: #78350f;
+}
+
+.fsd-pow-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fsd-pow-readout strong {
+  font-size: 1.7rem;
+  color: #0f172a;
+}
+
+.fsd-pow-readout span {
+  font-size: 0.96rem;
+  color: #475569;
+  font-weight: 600;
+}
+
+.fsd-tri-stage {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.fsd-tri-svg {
+  width: 100%;
+  height: auto;
+}
+
+.fsd-tri-fill {
+  fill: #eff6ff;
+}
+
+.fsd-tri-edge {
+  stroke: #94a3b8;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  transition: stroke 180ms ease, stroke-width 180ms ease;
+}
+
+.fsd-tri-edge.active-h {
+  stroke: #d97706;
+  stroke-width: 6;
+}
+
+.fsd-tri-edge.active-co {
+  stroke: #dc2626;
+  stroke-width: 6;
+}
+
+.fsd-tri-edge.active-ca {
+  stroke: #2563eb;
+  stroke-width: 6;
+}
+
+.fsd-tri-lbl {
+  font-family: 'Manrope', sans-serif;
+  font-size: 14px;
+  font-weight: 800;
+  fill: #1e293b;
+}
+
+.fsd-tri-copy strong {
+  font-size: 1.15rem;
+  color: #0f172a;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.fsd-tri-copy p {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: #334155;
+}
+
+.fsd-binom-grid {
+  display: grid;
+  grid-template-columns: 112px 64px;
+  grid-template-rows: 96px 56px;
+  gap: 3px;
+  justify-content: center;
+  transition: gap 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fsd-binom-grid.is-split {
+  gap: 14px;
+}
+
+.fsd-binom-piece {
+  border-radius: 12px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fsd-binom-piece.is-a2 {
+  background: #dbeafe;
+  border: 2px solid #2563eb;
+  color: #1d4ed8;
+}
+
+.fsd-binom-piece.is-ab {
+  background: #dcfce7;
+  border: 2px solid #16a34a;
+  color: #15803d;
+}
+
+.fsd-binom-piece.is-b2 {
+  background: #fef3c7;
+  border: 2px solid #d97706;
+  color: #b45309;
+}
+
+.fsd-para-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.fsd-para-svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+
+.fsd-para-caption {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #1e293b;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .fsd-tri-stage {
+    grid-template-columns: 1fr;
+  }
+}
