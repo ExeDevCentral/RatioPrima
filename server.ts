@@ -142,7 +142,13 @@ const auditExerciseSchema = z.object({
     })
     .optional(),
   userSteps: z.array(z.string().max(240)).max(4).optional().default([]),
-  finalAnswer: z.string().max(240).optional().default('')
+  finalAnswer: z.string().max(240).optional().default(''),
+  handwritingImage: z
+    .object({
+      mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+      dataBase64: z.string().min(32).max(3_500_000)
+    })
+    .optional()
 });
 
 // Filtro anti-proxy abierto para enunciados no registrados en el servidor
@@ -314,7 +320,7 @@ async function startServer() {
   const app = express();
 
   app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   const tutorLimiter = rateLimit({
     windowMs: 60_000,
@@ -545,15 +551,16 @@ async function startServer() {
       return;
     }
 
-    const { topicKey, exercise, userSteps, finalAnswer } = parsedBody.data;
+    const { topicKey, exercise, userSteps, finalAnswer, handwritingImage } = parsedBody.data;
     const exerciseId = parsedBody.data.exerciseId || exercise?.id;
     const cleanSteps = userSteps.map((v) => v.trim());
     const cleanFinal = finalAnswer.trim();
+    const hasTextAnswer = Boolean(cleanFinal) || cleanSteps.some((s) => Boolean(s));
 
-    if (!cleanFinal && cleanSteps.every((s) => !s)) {
+    if (!hasTextAnswer && !handwritingImage) {
       res.status(400).json({
         error: 'EMPTY_ANSWER',
-        message: 'Escribí al menos un paso o tu respuesta final antes de auditar.'
+        message: 'Escribí al menos un paso, tu respuesta final o subí una foto de tu cuaderno antes de auditar.'
       });
       return;
     }
@@ -577,6 +584,16 @@ async function startServer() {
     }
 
     const ai = getGeminiClient();
+
+    // Foto de cuaderno sin Gemini configurado -> mensaje amable indicando fallback por teclado
+    if (handwritingImage && !ai) {
+      res.status(503).json({
+        error: 'HANDWRITING_REQUIRES_GEMINI',
+        message:
+          'La lectura de foto de cuaderno manuscrita requiere configurar GEMINI_API_KEY en el servidor. Podés transcribir tu resultado en los campos de texto para auditarlo gratis con el motor matemático local.'
+      });
+      return;
+    }
 
     // Caso 1: Ejercicio verificado en registro y sin Gemini -> auditoría local instantánea (200)
     if (verified && !ai) {
@@ -617,8 +634,11 @@ async function startServer() {
       `Enunciado: ${statement}`,
       formulaLatex ? `Fórmula (LaTeX): ${formulaLatex}` : '',
       referenceBlock,
-      `Trabajo del estudiante:\n${workLines.join('\n')}`,
-      `Respuesta final del estudiante: "${cleanFinal || '(vacía)'}"`,
+      handwritingImage
+        ? 'ADJUNTO MULTIMODAL: El estudiante subió una FOTO DE SU CUADERNO manuscrito. Leé cuidadosamente los pasos y el resultado final escritos en la foto para auditarlos (los campos de texto pueden estar vacíos o ser un complemento).'
+        : '',
+      `Trabajo del estudiante (teclado):\n${workLines.join('\n')}`,
+      `Respuesta final del estudiante (teclado): "${cleanFinal || '(vacía)'}"`,
       verified
         ? 'Auditá el trabajo del estudiante comparando contra la solución verificada autoritativa.'
         : 'Resolvé el ejercicio primero, verificá cada cuenta y auditá lo que hizo el estudiante.'
@@ -627,20 +647,47 @@ async function startServer() {
       .join('\n\n');
 
     try {
-      const interaction = await ai.interactions.create({
-        model: GEMINI_MODEL,
-        input: prompt,
-        system_instruction: EXERCISE_AUDIT_SYSTEM,
-        generation_config: { thinking_level: 'low' },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: EXERCISE_AUDIT_SCHEMA,
-        },
-        store: false,
-      });
+      let rawText = '';
+      if (handwritingImage) {
+        const response = await ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                {
+                  inlineData: {
+                    mimeType: handwritingImage.mimeType,
+                    data: handwritingImage.dataBase64
+                  }
+                }
+              ]
+            }
+          ],
+          config: {
+            systemInstruction: EXERCISE_AUDIT_SYSTEM,
+            responseMimeType: 'application/json',
+            responseJsonSchema: EXERCISE_AUDIT_SCHEMA
+          }
+        });
+        rawText = response.text?.trim() ?? '';
+      } else {
+        const interaction = await ai.interactions.create({
+          model: GEMINI_MODEL,
+          input: prompt,
+          system_instruction: EXERCISE_AUDIT_SYSTEM,
+          generation_config: { thinking_level: 'low' },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: EXERCISE_AUDIT_SCHEMA,
+          },
+          store: false,
+        });
+        rawText = interaction.output_text?.trim() ?? '';
+      }
 
-      const rawText = interaction.output_text?.trim() ?? '';
       if (rawText) {
         const parsed = JSON.parse(rawText) as unknown;
         const audit = validateAuditResult(parsed, stepLabels.length, verified ? 'hybrid' : 'gemini');
@@ -650,7 +697,7 @@ async function startServer() {
         }
       }
 
-      if (verified) {
+      if (verified && hasTextAnswer) {
         res.json({ audit: auditExerciseLocally(verified, cleanSteps, cleanFinal) });
         return;
       }
@@ -660,7 +707,7 @@ async function startServer() {
         message: 'No pudimos interpretar la auditoría. Intentá de nuevo.',
       });
     } catch (err) {
-      if (verified) {
+      if (verified && hasTextAnswer) {
         res.json({ audit: auditExerciseLocally(verified, cleanSteps, cleanFinal) });
         return;
       }

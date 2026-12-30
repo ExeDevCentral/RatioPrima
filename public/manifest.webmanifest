@@ -1,0 +1,12 @@
+{
+  "name": "RatioPrima — Estudio Interactivo de Matemática 3D",
+  "short_name": "RatioPrima",
+  "description": "Estudio interactivo 3D de fundamentos matemáticos, práctica guiada desde Nivel 0, repetición espaciada FSRS y tutor socrático con IA.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "lang": "es",
+  "background_color": "#0d1117",
+  "theme_color": "#22d3ee"
+}

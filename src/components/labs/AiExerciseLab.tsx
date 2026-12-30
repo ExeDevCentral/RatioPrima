@@ -26,6 +26,87 @@ interface AiExerciseLabProps {
   compact?: boolean;
 }
 
+interface HandwritingPhoto {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  dataBase64: string;
+  previewUrl: string;
+  fileName: string;
+}
+
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_DIMENSION = 1280;
+const JPEG_QUALITY = 0.82;
+
+function compressHandwritingImage(file: File): Promise<HandwritingPhoto> {
+  return new Promise((resolve, reject) => {
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      reject(new Error('Formato no soportado. Subí una foto JPG, PNG o WebP.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const naturalWidth = img.naturalWidth || img.width;
+        const naturalHeight = img.naturalHeight || img.height;
+        if (!naturalWidth || !naturalHeight) {
+          reject(new Error('No pudimos leer las dimensiones de la imagen.'));
+          return;
+        }
+
+        const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(naturalWidth, naturalHeight));
+        const targetWidth = Math.max(1, Math.round(naturalWidth * scale));
+        const targetHeight = Math.max(1, Math.round(naturalHeight * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('No se pudo procesar la imagen en el navegador.'));
+          return;
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetWidth, targetHeight);
+        ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+        const commaIdx = dataUrl.indexOf(',');
+        const dataBase64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : '';
+        if (dataBase64.length < 32) {
+          reject(new Error('La imagen procesada resultó vacía. Probá con otra foto.'));
+          return;
+        }
+        if (dataBase64.length > 3_400_000) {
+          reject(new Error('La foto sigue siendo demasiado pesada. Intentá acercar más el cuaderno.'));
+          return;
+        }
+
+        resolve({
+          mimeType: 'image/jpeg',
+          dataBase64,
+          previewUrl: dataUrl,
+          fileName: file.name || 'cuaderno.jpg'
+        });
+      } catch {
+        reject(new Error('Ocurrió un error al comprimir la foto del cuaderno.'));
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('No pudimos abrir esa imagen. Verificá que sea un archivo válido.'));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 export default function AiExerciseLab({
   topicKey,
   allowTopicPick = false,
@@ -48,8 +129,11 @@ export default function AiExerciseLab({
   const [activeField, setActiveField] = useState<number>(0); // 0..steps.length-1, steps.length = final
   const [recentStatements, setRecentStatements] = useState<string[]>([]);
   const [stats, setStats] = useState<AiExerciseSessionStats>(() => loadAiExerciseStats());
+  const [handwritingPhoto, setHandwritingPhoto] = useState<HandwritingPhoto | null>(null);
+  const [processingPhoto, setProcessingPhoto] = useState(false);
 
   const fieldRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const nextBtnRef = useRef<HTMLButtonElement | null>(null);
   const currentTopic = allowTopicPick ? selectedTopic : topicKey;
   const blueprint = TOPIC_EXERCISE_BLUEPRINTS[currentTopic];
@@ -86,6 +170,8 @@ export default function AiExerciseLab({
         setExercise(data.exercise);
         setUserSteps(data.exercise.steps.map(() => ''));
         setFinalAnswer('');
+        setHandwritingPhoto(null);
+        if (photoInputRef.current) photoInputRef.current.value = '';
         setActiveField(0);
         setRecentStatements((prev) => [...prev.slice(-4), data.exercise!.statement]);
         window.setTimeout(() => {
@@ -108,13 +194,37 @@ export default function AiExerciseLab({
     setErrorMsg(null);
     setUserSteps([]);
     setFinalAnswer('');
+    setHandwritingPhoto(null);
+    if (photoInputRef.current) photoInputRef.current.value = '';
     setOpenHints({});
   }, [currentTopic]);
 
+  const handlePhotoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setProcessingPhoto(true);
+    setErrorMsg(null);
+    try {
+      const processed = await compressHandwritingImage(file);
+      setHandwritingPhoto(processed);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'No pudimos cargar la foto del cuaderno.');
+      setHandwritingPhoto(null);
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    } finally {
+      setProcessingPhoto(false);
+    }
+  };
+
+  const handleClearPhoto = () => {
+    setHandwritingPhoto(null);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+  };
+
   const handleAudit = useCallback(async () => {
     if (!exercise || auditing) return;
-    if (!finalAnswer.trim() && userSteps.every((s) => !s.trim())) {
-      setErrorMsg('Escribí al menos un paso o tu respuesta final antes de auditar.');
+    if (!handwritingPhoto && !finalAnswer.trim() && userSteps.every((s) => !s.trim())) {
+      setErrorMsg('Escribí al menos un paso, tu respuesta final o subí una foto de tu cuaderno antes de auditar.');
       fieldRefs.current[0]?.focus();
       return;
     }
@@ -134,7 +244,15 @@ export default function AiExerciseLab({
             steps: exercise.steps.map((s) => ({ label: s.label }))
           },
           userSteps,
-          finalAnswer
+          finalAnswer,
+          ...(handwritingPhoto
+            ? {
+                handwritingImage: {
+                  mimeType: handwritingPhoto.mimeType,
+                  dataBase64: handwritingPhoto.dataBase64
+                }
+              }
+            : {})
         })
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -169,7 +287,7 @@ export default function AiExerciseLab({
     } finally {
       setAuditing(false);
     }
-  }, [exercise, auditing, finalAnswer, userSteps, blueprint.label, recordAiExerciseAttempt]);
+  }, [exercise, auditing, finalAnswer, userSteps, handwritingPhoto, blueprint.label, recordAiExerciseAttempt]);
 
   // Global keyboard shortcuts inside this view (Alt+N nuevo, Alt+H pista)
   useEffect(() => {
@@ -519,13 +637,127 @@ export default function AiExerciseLab({
               </div>
             ) : null}
 
+            <div
+              className="ai-ex-photo-box"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                padding: '12px 14px',
+                borderRadius: '12px',
+                border: '1px dashed var(--border, rgba(148,163,184,0.32))',
+                background: 'var(--surface-2, rgba(15,23,42,0.22))'
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px'
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <strong style={{ fontSize: '13px' }}>Foto de cuaderno (opcional)</strong>
+                  <span style={{ fontSize: '12px', opacity: 0.78 }}>
+                    ¿Resolviste en papel? Subí una foto nítida y la IA audita tu desarrollo manuscrito.
+                  </span>
+                </div>
+                <label
+                  className="btn btn-ghost"
+                  style={{
+                    cursor: processingPhoto ? 'wait' : 'pointer',
+                    fontSize: '12.5px',
+                    padding: '6px 12px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px'
+                  }}
+                >
+                  <span>{processingPhoto ? 'Procesando foto…' : handwritingPhoto ? 'Cambiar foto' : 'Subir foto de cuaderno'}</span>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    disabled={processingPhoto || auditing}
+                    onChange={(e) => void handlePhotoChange(e)}
+                    style={{ display: 'none' }}
+                  />
+                </label>
+              </div>
+
+              {handwritingPhoto ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--border, rgba(148,163,184,0.25))',
+                    background: 'var(--surface-1, rgba(15,23,42,0.35))'
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <img
+                      src={handwritingPhoto.previewUrl}
+                      alt="Vista previa de tu cuaderno"
+                      style={{
+                        width: '64px',
+                        height: '48px',
+                        objectFit: 'cover',
+                        borderRadius: '6px',
+                        border: '1px solid rgba(148,163,184,0.3)',
+                        flexShrink: 0
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontSize: '12.5px',
+                          fontWeight: 600,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis'
+                        }}
+                      >
+                        {handwritingPhoto.fileName}
+                      </div>
+                      <div style={{ fontSize: '11.5px', opacity: 0.75 }}>
+                        Lista para auditar (comprimida a ≤1280px)
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleClearPhoto}
+                    style={{ fontSize: '12px', padding: '5px 10px', flexShrink: 0 }}
+                  >
+                    Quitar foto
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
             <div className="ai-ex-actions">
               <button
                 type="submit"
                 className="btn btn-primary ai-ex-audit-btn"
-                disabled={auditing}
+                disabled={auditing || processingPhoto}
               >
-                {auditing ? 'Auditando con IA…' : audit ? 'Volver a auditar' : 'Auditar y aprender con IA'}
+                {auditing
+                  ? 'Auditando con IA…'
+                  : handwritingPhoto
+                    ? audit
+                      ? 'Volver a auditar foto'
+                      : 'Auditar foto de cuaderno con IA'
+                    : audit
+                      ? 'Volver a auditar'
+                      : 'Auditar y aprender con IA'}
               </button>
               <span className="ai-ex-kbd-hint">
                 Si te trabás, tocá <strong>No sé</strong> y la IA te explica ese paso desde cero · <kbd>Tab</kbd> paso · <kbd>Enter</kbd> auditar · <kbd>Alt+N</kbd> otro

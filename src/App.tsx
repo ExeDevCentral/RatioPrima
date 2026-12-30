@@ -1,27 +1,30 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { LearningProvider, useLearning, type ViewName } from './state/LearningContext';
-import Dashboard from './views/Dashboard';
-import MapView from './views/MapView';
-import LessonView from './views/LessonView';
-import PracticeView from './views/PracticeView';
-import ExamView from './views/ExamView';
-import ProgressView from './views/ProgressView';
-import PlanView from './views/PlanView';
-import LabView from './views/LabView';
-import StepsPracticeView from './views/StepsPracticeView';
-import Cinema3DTutorView from './views/Cinema3DTutorView';
 import FocusStudyView from './views/FocusStudyView';
-import MathWorkbench from './components/MathWorkbench';
 import CommandPalette from './components/ui/CommandPalette';
+import DiagnosticModal from './components/ui/DiagnosticModal';
 import FsrsReviewModal from './components/ui/FsrsReviewModal';
 import Icon, { type IconName } from './components/ui/Icon';
 import { Bar, Modal, ProgressRing } from './components/ui/Primitives';
 import SymbolsDrawer, { type AssistantTab } from './components/ui/SymbolsDrawer';
 import { LEVEL_TITLES } from './lib/gamification';
+import type { DiagnosticResult } from './lib/diagnostic';
 import { ASK_TUTOR_EVENT, type AskTutorEventDetail } from './lib/tutorBridge';
 import type { QuickSearchItem } from './lib/quickSearch';
 import type { Scene3DKind } from './components/labs/scene3dConfig';
 import type { TutorContext } from './lib/tutorAi';
+
+const Dashboard = lazy(() => import('./views/Dashboard'));
+const MapView = lazy(() => import('./views/MapView'));
+const LessonView = lazy(() => import('./views/LessonView'));
+const PracticeView = lazy(() => import('./views/PracticeView'));
+const ExamView = lazy(() => import('./views/ExamView'));
+const ProgressView = lazy(() => import('./views/ProgressView'));
+const PlanView = lazy(() => import('./views/PlanView'));
+const LabView = lazy(() => import('./views/LabView'));
+const StepsPracticeView = lazy(() => import('./views/StepsPracticeView'));
+const Cinema3DTutorView = lazy(() => import('./views/Cinema3DTutorView'));
+const MathWorkbench = lazy(() => import('./components/MathWorkbench'));
 
 interface NavItem {
   view: ViewName;
@@ -70,7 +73,15 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggleCollapse: () => void }) {
+function SideNav({
+  collapsed,
+  onToggleCollapse,
+  onOpenDiagnostic
+}: {
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+  onOpenDiagnostic: () => void;
+}) {
   const { route, navigate, level, state } = useLearning();
   const [moreOpen, setMoreOpen] = useState(false);
   const extraActive = EXTRA_NAV_ITEMS.some((item) => route.view === item.view);
@@ -163,6 +174,23 @@ function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
       <div className="side-nav-bottom">
         <button
           type="button"
+          className="side-link"
+          onClick={onOpenDiagnostic}
+          title="Diagnóstico 3 min — detectá tu nivel y tema ideal"
+        >
+          <span className="side-link-icon"><Icon name="target" size={18} /></span>
+          {!collapsed ? (
+            <>
+              <span className="side-link-copy">
+                <strong>Diagnóstico 3 min</strong>
+                <small>Tu ruta personalizada</small>
+              </span>
+              <span className="side-link-arrow"><Icon name="arrow" size={13} /></span>
+            </>
+          ) : null}
+        </button>
+        <button
+          type="button"
           className={`side-link legacy ${route.view === 'workbench' ? 'active' : ''}`}
           onClick={() => navigate('workbench')}
           title="Modo avanzado — REPL y demostraciones"
@@ -192,11 +220,13 @@ function SideNav({ collapsed, onToggleCollapse }: { collapsed: boolean; onToggle
 function TopHUD({
   onOpenDrawer,
   onOpenSearch,
+  onOpenDiagnostic,
   theme,
   onToggleTheme
 }: {
   onOpenDrawer: (tab: AssistantTab) => void;
   onOpenSearch: () => void;
+  onOpenDiagnostic: () => void;
   theme: 'paper' | 'graphite';
   onToggleTheme: () => void;
 }) {
@@ -271,6 +301,16 @@ function TopHUD({
       </div>
 
       <div className="top-hud-right">
+        <button
+          type="button"
+          className="hud-symbols-btn"
+          onClick={onOpenDiagnostic}
+          title="Diagnóstico inicial de 3 minutos (6 preguntas)"
+          aria-label="Abrir Diagnóstico 3 min"
+        >
+          <Icon name="target" size={14} />
+          <span>Diagnóstico 3 min</span>
+        </button>
         <button
           type="button"
           className="hud-search-btn"
@@ -477,34 +517,68 @@ function LevelUpModal() {
   );
 }
 
+function ViewFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: '10px',
+        minHeight: '260px',
+        opacity: 0.78,
+        fontSize: '14px'
+      }}
+    >
+      <span className="ai-ex-spinner" aria-hidden="true" />
+      <span>Cargando vista…</span>
+    </div>
+  );
+}
+
 function RoutedView({ cinemaScene }: { cinemaScene: Scene3DKind }) {
   const { route, navigate } = useLearning();
+  let viewNode: React.ReactNode;
   switch (route.view) {
     case 'map':
-      return <MapView />;
+      viewNode = <MapView />;
+      break;
     case 'lesson':
-      return <LessonView />;
+      viewNode = <LessonView />;
+      break;
     case 'practice':
-      return <PracticeView />;
+      viewNode = <PracticeView />;
+      break;
     case 'steps':
     case 'exercises':
-      return <StepsPracticeView />;
+      viewNode = <StepsPracticeView />;
+      break;
     case 'cinema':
-      return <Cinema3DTutorView initialScene={cinemaScene} />;
+      viewNode = <Cinema3DTutorView initialScene={cinemaScene} />;
+      break;
     case 'exam':
-      return <ExamView />;
+      viewNode = <ExamView />;
+      break;
     case 'progress':
-      return <ProgressView />;
+      viewNode = <ProgressView />;
+      break;
     case 'plan':
-      return <PlanView />;
+      viewNode = <PlanView />;
+      break;
     case 'lab':
-      return <LabView />;
+      viewNode = <LabView />;
+      break;
     case 'workbench':
-      return <MathWorkbench onBack={() => navigate('dashboard')} />;
+      viewNode = <MathWorkbench onBack={() => navigate('dashboard')} />;
+      break;
     case 'dashboard':
     default:
-      return <Dashboard />;
+      viewNode = <Dashboard />;
+      break;
   }
+  return <Suspense fallback={<ViewFallback />}>{viewNode}</Suspense>;
 }
 
 function Splash() {
@@ -521,12 +595,13 @@ function Splash() {
 }
 
 function Shell() {
-  const { ready, route, navigate, openLesson } = useLearning();
+  const { ready, route, navigate, openLesson, pushToast } = useLearning();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<AssistantTab>('tutor');
   const [drawerQuery, setDrawerQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [fsrsOpen, setFsrsOpen] = useState(false);
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [cinemaScene, setCinemaScene] = useState<Scene3DKind>('sets3d');
   const [tutorScene, setTutorScene] = useState<Scene3DKind>('sets3d');
@@ -634,6 +709,17 @@ function Shell() {
     navigate(view);
   };
 
+  const handleDiagnosticComplete = (result: DiagnosticResult) => {
+    setCinemaScene(result.recommendedScene);
+    setDiagnosticOpen(false);
+    navigate('cinema');
+    pushToast({
+      title: `Ruta lista · ${result.levelLabel}`,
+      detail: `Arrancamos por ${result.recommendedTopicLabel}`,
+      tone: 'success'
+    });
+  };
+
   if (isFocusRoute) {
     return (
       <div className="focus-root">
@@ -687,6 +773,20 @@ function Shell() {
                   className="focus-menu-link"
                   onClick={() => {
                     setMenuOpen(false);
+                    setDiagnosticOpen(true);
+                  }}
+                >
+                  <Icon name="target" size={17} />
+                  <span>
+                    <strong>Diagnóstico 3 min</strong>
+                    <small>Detectá tu nivel y tema ideal</small>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="focus-menu-link"
+                  onClick={() => {
+                    setMenuOpen(false);
                     setFsrsOpen(true);
                   }}
                 >
@@ -728,6 +828,11 @@ function Shell() {
 
         <Toasts />
         <LevelUpModal />
+        <DiagnosticModal
+          open={diagnosticOpen}
+          onClose={() => setDiagnosticOpen(false)}
+          onComplete={handleDiagnosticComplete}
+        />
         <FsrsReviewModal open={fsrsOpen} onClose={() => setFsrsOpen(false)} />
         <CommandPalette
           open={searchOpen}
@@ -757,11 +862,13 @@ function Shell() {
       <SideNav
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setManualCollapse(!sidebarCollapsed)}
+        onOpenDiagnostic={() => setDiagnosticOpen(true)}
       />
       <div className="app-main">
         <TopHUD
           onOpenDrawer={openDrawer}
           onOpenSearch={() => setSearchOpen(true)}
+          onOpenDiagnostic={() => setDiagnosticOpen(true)}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'graphite' ? 'paper' : 'graphite'))}
         />
@@ -776,6 +883,11 @@ function Shell() {
       <MobileNav />
       <Toasts />
       <LevelUpModal />
+      <DiagnosticModal
+        open={diagnosticOpen}
+        onClose={() => setDiagnosticOpen(false)}
+        onComplete={handleDiagnosticComplete}
+      />
       <FsrsReviewModal open={fsrsOpen} onClose={() => setFsrsOpen(false)} />
       <CommandPalette
         open={searchOpen}

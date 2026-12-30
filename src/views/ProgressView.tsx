@@ -10,6 +10,8 @@ import {
   totalCorrect
 } from '../lib/gamification';
 import { exportProgress, importProgress } from '../lib/storage';
+import { openPrintableProgressReport } from '../lib/reportPdf';
+import { isCloudSyncConfigured } from '../lib/cloudSync';
 import { worldMasteryStatus } from '../lib/expressSession';
 import { getDueItemIds, loadFsrsDeck } from '../lib/spacedRepetition';
 import { useLearning } from '../state/LearningContext';
@@ -34,11 +36,12 @@ const BADGE_ICON: Record<string, IconName> = {
 };
 
 export default function ProgressView() {
-  const { state, level, streak, toggleSound, toggleMotion, toggleLaser, resetAll, replaceState, pushToast, navigate, openLesson } = useLearning();
+  const { state, level, streak, planDay, toggleSound, toggleMotion, toggleLaser, resetAll, replaceState, pushToast, navigate, openLesson } = useLearning();
   const [importOpen, setImportOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const cloudReady = isCloudSyncConfigured();
 
   const accuracy = accuracyPercent(state);
   const completed = state.completedLessons.length;
@@ -74,6 +77,34 @@ export default function ProgressView() {
     anchor.click();
     URL.revokeObjectURL(url);
     pushToast({ title: 'Progreso exportado', detail: 'Guardá el archivo en un lugar seguro.', tone: 'success' });
+  };
+
+  const handleExportPdf = () => {
+    const opened = openPrintableProgressReport(state, {
+      level: level.level,
+      levelTitle: level.title,
+      streak,
+      planDay,
+      worlds: worldAudit.map(({ world, done, total, pct }) => ({
+        title: world.name,
+        masteryPercent: pct,
+        completedLessons: done,
+        totalLessons: total
+      }))
+    });
+    if (!opened) {
+      pushToast({
+        title: 'Ventana bloqueada',
+        detail: 'Habilitá ventanas emergentes para abrir el reporte imprimible.',
+        tone: 'warning'
+      });
+      return;
+    }
+    pushToast({
+      title: 'Reporte PDF listo',
+      detail: 'Elegí "Guardar como PDF" en el diálogo de impresión.',
+      tone: 'success'
+    });
   };
 
   const applyImport = () => {
@@ -309,8 +340,37 @@ export default function ProgressView() {
 
           <div className="data-actions">
             <button className="btn btn-ghost" onClick={handleExport}><Icon name="layers" size={15} /> Exportar</button>
+            <button className="btn btn-ghost" onClick={handleExportPdf}><Icon name="book" size={15} /> Exportar reporte PDF</button>
             <button className="btn btn-ghost" onClick={() => setImportOpen(true)}><Icon name="refresh" size={15} /> Importar</button>
             <button className="btn btn-ghost danger" onClick={() => setResetOpen(true)}><Icon name="close" size={15} /> Reiniciar todo</button>
+          </div>
+
+          <div
+            className="cloud-sync-card"
+            style={{
+              marginTop: '14px',
+              padding: '12px 14px',
+              borderRadius: '12px',
+              border: '1px solid var(--border, rgba(148, 163, 184, 0.22))',
+              background: 'var(--surface-2, rgba(15, 23, 42, 0.35))',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap'
+            }}
+          >
+            <div>
+              <strong style={{ display: 'block', fontSize: '0.92rem' }}>Sincronización en la Nube</strong>
+              <small style={{ color: 'var(--muted, #94a3b8)' }}>
+                {cloudReady
+                  ? 'Credenciales Supabase detectadas. Tu progreso puede sincronizarse entre dispositivos.'
+                  : 'Tus datos se guardan localmente en este navegador. Configurá Supabase para sincronizar en la nube.'}
+              </small>
+            </div>
+            <Pill icon={cloudReady ? 'check' : 'shield'} color={cloudReady ? '#34d399' : '#94a3b8'}>
+              {cloudReady ? 'Cloud Sync listo (Supabase)' : 'Solo local (este dispositivo)'}
+            </Pill>
           </div>
         </section>
 
