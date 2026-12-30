@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { LearningProvider, useLearning, type ViewName } from './state/LearningContext';
+import { CourseProvider, useCourse } from './state/CourseContext';
 import FocusStudyView from './views/FocusStudyView';
 import CommandPalette from './components/ui/CommandPalette';
 import DiagnosticModal from './components/ui/DiagnosticModal';
@@ -25,6 +26,7 @@ const LabView = lazy(() => import('./views/LabView'));
 const StepsPracticeView = lazy(() => import('./views/StepsPracticeView'));
 const Cinema3DTutorView = lazy(() => import('./views/Cinema3DTutorView'));
 const MathWorkbench = lazy(() => import('./components/MathWorkbench'));
+const CourseStudioView = lazy(() => import('./views/CourseStudioView'));
 
 interface NavItem {
   view: ViewName;
@@ -35,10 +37,11 @@ interface NavItem {
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   { view: 'dashboard', label: 'Hoy', icon: 'home', hint: 'Tu paso del día' },
+  { view: 'courses', label: 'Materias / PDF', icon: 'book', hint: 'Subí tu material o cambiá carrera' },
   { view: 'cinema', label: 'Láser 3D + Chat', icon: 'laser', hint: 'Fórmula de costado y tutor' },
-  { view: 'map', label: 'Mapa 0→Ingreso', icon: 'map', hint: 'Los 8 mundos en orden' },
-  { view: 'exercises', label: 'Practicar', icon: 'route', hint: 'Paso a paso Nivel 0→2' },
-  { view: 'exam', label: 'Simulacros', icon: 'trophy', hint: 'Exámenes reales UNR' }
+  { view: 'map', label: 'Mapa de unidades', icon: 'map', hint: 'Tus temas en orden exacto' },
+  { view: 'exercises', label: 'Practicar', icon: 'route', hint: 'Sprint 10–100 verificados' },
+  { view: 'exam', label: 'Simulacros', icon: 'trophy', hint: 'Parciales e ingreso' }
 ];
 
 const EXTRA_NAV_ITEMS: NavItem[] = [
@@ -83,6 +86,7 @@ function SideNav({
   onOpenDiagnostic: () => void;
 }) {
   const { route, navigate, level, state } = useLearning();
+  const { activeCourse } = useCourse();
   const [moreOpen, setMoreOpen] = useState(false);
   const extraActive = EXTRA_NAV_ITEMS.some((item) => route.view === item.view);
   return (
@@ -101,14 +105,26 @@ function SideNav({
           </button>
         </div>
         {!collapsed ? (
-          <div className="side-level">
-            <div className="side-level-row">
-              <span>Nivel {level.level}</span>
-              <em>{level.title}</em>
+          <>
+            <button
+              type="button"
+              className="side-active-course"
+              onClick={() => navigate('courses')}
+              title="Cambiar de carrera/materia o subir un PDF nuevo"
+            >
+              <span className="side-active-course-tag">Materia activa</span>
+              <strong>{activeCourse.shortTitle}</strong>
+              <small>{activeCourse.units.length} unidades · cambiar →</small>
+            </button>
+            <div className="side-level">
+              <div className="side-level-row">
+                <span>Nivel {level.level}</span>
+                <em>{level.title}</em>
+              </div>
+              <Bar value={level.percent} color="#22d3ee" height={5} />
+              <div className="side-level-xp">{state.xp} XP · {level.remaining > 0 ? `faltan ${level.remaining}` : 'máximo'}</div>
             </div>
-            <Bar value={level.percent} color="#22d3ee" height={5} />
-            <div className="side-level-xp">{state.xp} XP · {level.remaining > 0 ? `faltan ${level.remaining}` : 'máximo'}</div>
-          </div>
+          </>
         ) : null}
       </div>
 
@@ -573,6 +589,9 @@ function RoutedView({ cinemaScene }: { cinemaScene: Scene3DKind }) {
     case 'workbench':
       viewNode = <MathWorkbench onBack={() => navigate('dashboard')} />;
       break;
+    case 'courses':
+      viewNode = <CourseStudioView />;
+      break;
     case 'dashboard':
     default:
       viewNode = <Dashboard />;
@@ -909,8 +928,10 @@ function Shell() {
 
 export default function App() {
   return (
-    <LearningProvider>
-      <Shell />
-    </LearningProvider>
+    <CourseProvider>
+      <LearningProvider>
+        <Shell />
+      </LearningProvider>
+    </CourseProvider>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { WORLDS, ALL_LESSONS } from '../data/curriculum';
 import { LAB_META } from '../components/labs/LabRenderer';
 import { useLearning, lessonUnlocked } from '../state/LearningContext';
+import { useCourse } from '../state/CourseContext';
 import { worldMasteryStatus } from '../lib/expressSession';
 import Icon from '../components/ui/Icon';
 import { Bar, Pill, SectionTitle } from '../components/ui/Primitives';
@@ -20,6 +20,7 @@ const LAB_ICON: Record<string, 'orbit' | 'scale' | 'compass' | 'chart' | 'cube' 
 
 export default function MapView() {
   const { route, state, openLesson, navigate, pushToast } = useLearning();
+  const { activeCourse, activeWorlds, activeLessons, isDefaultUnr } = useCourse();
   const targetWorldId = route.lessonId;
   const [freeExplore, setFreeExplore] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -47,11 +48,11 @@ export default function MapView() {
     return () => window.clearTimeout(timer);
   }, [targetWorldId]);
 
-  const completed = state.completedLessons.length;
-  const overall = Math.round((completed / Math.max(1, ALL_LESSONS.length)) * 100);
+  const completed = activeLessons.filter((l) => state.completedLessons.includes(l.id)).length;
+  const overall = Math.round((completed / Math.max(1, activeLessons.length)) * 100);
 
   const handleOpen = (lessonId: string, title: string) => {
-    if (!freeExplore && !lessonUnlocked(state, lessonId)) {
+    if (isDefaultUnr && !freeExplore && !lessonUnlocked(state, lessonId)) {
       playLaser();
       pushToast({
         title: 'Misión bloqueada',
@@ -67,16 +68,18 @@ export default function MapView() {
     <div className="view map-view">
       <section className="map-hero">
         <div>
-          <div className="eyebrow">Cartografía del conocimiento</div>
-          <h1>Tu mapa de <span className="gradient-text">8 mundos</span></h1>
-          <p>
-            La ruta completa del cursillo de ingreso, del primer número natural al examen final.
-            Cada nodo es una misión de 12 a 25 minutos.
-          </p>
+          <div className="eyebrow">{activeCourse.institution} · {activeCourse.career}</div>
+          <h1>
+            {activeCourse.shortTitle} · <span className="gradient-text">{activeWorlds.length} unidades</span>
+          </h1>
+          <p>{activeCourse.description}</p>
           <div className="map-hero-meta">
-            <Pill icon="book" color="#22d3ee">{completed}/{ALL_LESSONS.length} misiones</Pill>
+            <Pill icon="book" color="#22d3ee">{completed}/{activeLessons.length} misiones</Pill>
             <Pill icon="bolt" color="#a78bfa">{state.xp} XP</Pill>
             <Pill icon="flame" color="#fb923c">{state.streak} {state.streak === 1 ? 'día' : 'días'} de racha</Pill>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => navigate('courses')}>
+              Cambiar materia / Subir PDF
+            </button>
           </div>
         </div>
         <div className="map-progress-card">
@@ -84,7 +87,7 @@ export default function MapView() {
           <div className="map-progress-value">{overall}%</div>
           <Bar value={overall} color="#22d3ee" height={10} />
           <div className="map-progress-foot">
-            <span>{ALL_LESSONS.length - completed} {ALL_LESSONS.length - completed === 1 ? 'misión restante' : 'misiones restantes'}</span>
+            <span>{activeLessons.length - completed} {activeLessons.length - completed === 1 ? 'misión restante' : 'misiones restantes'}</span>
             <button className="text-button" onClick={() => navigate('plan')}>Ver plan</button>
           </div>
         </div>
@@ -124,7 +127,7 @@ export default function MapView() {
           />
         </svg>
 
-        {WORLDS.map((world, worldIndex) => {
+        {activeWorlds.map((world, worldIndex) => {
           const done = world.lessons.filter((lesson) => state.completedLessons.includes(lesson.id)).length;
           const percent = Math.round((done / world.lessons.length) * 100);
           const conquered = done === world.lessons.length;
@@ -178,7 +181,7 @@ export default function MapView() {
               <div className="map-nodes">
                 {world.lessons.map((lesson, lessonIndex) => {
                   const isDone = state.completedLessons.includes(lesson.id);
-                  const unlocked = freeExplore || lessonUnlocked(state, lesson.id);
+                  const unlocked = !isDefaultUnr || freeExplore || lessonUnlocked(state, lesson.id);
                   const best = state.lessonBest[lesson.id];
                   const meta = LAB_META[lesson.lab];
                   return (
@@ -221,7 +224,7 @@ export default function MapView() {
           <h2>La Arena te espera</h2>
           <p>
             Cuatro simulacros con el formato del ingreso, corrección inmediata y un examen final
-            cronometrado. Cuando llegues, ya vas a haber resuelto más de {ALL_LESSONS.reduce((sum, lesson) => sum + lesson.questions.length, 0)} preguntas.
+            cronometrado. Cuando llegues, ya vas a haber resuelto más de {activeLessons.reduce((sum, lesson) => sum + lesson.questions.length, 0)} preguntas.
           </p>
         </div>
         <div className="map-finale-actions">

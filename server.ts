@@ -19,6 +19,16 @@ import {
   generateVerifiedExercise,
   type VerifiedExerciseRecord
 } from './src/lib/mathEngine.ts';
+import {
+  EngineeringBranchSchema,
+  EngineeringLevelSchema,
+  PedagogyStyleSchema,
+  validateCoursePack
+} from './src/data/coursePackSchema.ts';
+import {
+  buildCourseIngestPrompt,
+  compileMaterialHeuristically
+} from './src/lib/courseCompiler.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
@@ -320,6 +330,7 @@ async function startServer() {
   const app = express();
 
   app.use(helmet({ contentSecurityPolicy: false }));
+  app.use('/api/courses/ingest', express.json({ limit: '12mb' }));
   app.use(express.json({ limit: '4mb' }));
 
   const tutorLimiter = rateLimit({
@@ -717,6 +728,128 @@ async function startServer() {
         message: detail,
       });
     }
+  });
+
+  const CourseIngestRequestSchema = z.object({
+    title: z.string().trim().max(120).optional(),
+    institution: z.string().trim().max(120).optional(),
+    career: z.string().trim().max(120).optional(),
+    branch: EngineeringBranchSchema.optional(),
+    level: EngineeringLevelSchema.optional(),
+    pedagogyStyle: PedagogyStyleSchema.optional(),
+    sourceLabel: z.string().trim().max(120).optional(),
+    rawText: z.string().max(120000).optional(),
+    file: z
+      .object({
+        name: z.string().trim().max(160),
+        mimeType: z.enum(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain', 'text/markdown']),
+        dataBase64: z.string().min(10).max(11_000_000)
+      })
+      .optional()
+  });
+
+  app.post('/api/courses/ingest', async (req: Request, res: Response) => {
+    const parsedBody = CourseIngestRequestSchema.safeParse(req.body);
+    if (!parsedBody.success) {
+      res.status(400).json({
+        error: 'INVALID_INGEST_PAYLOAD',
+        message: 'Revisá los datos del material enviado (título, texto o archivo PDF/imagen).'
+      });
+      return;
+    }
+
+    const payload = parsedBody.data;
+    const rawText = (payload.rawText ?? '').trim();
+    const file = payload.file;
+
+    if (!rawText && !file) {
+      res.status(400).json({
+        error: 'EMPTY_MATERIAL',
+        message: 'Pegá el programa/apunte o subí un archivo PDF/imagen para compilar el curso.'
+      });
+      return;
+    }
+
+    // Si el archivo es texto/markdown, decodificarlo para que funcione incluso sin Gemini
+    let decodedText = rawText;
+    if (file && (file.mimeType === 'text/plain' || file.mimeType === 'text/markdown')) {
+      try {
+        const textFromFile = Buffer.from(file.dataBase64, 'base64').toString('utf8');
+        decodedText = [rawText, textFromFile].filter(Boolean).join('\n\n').trim();
+      } catch {
+        // ignore decode issue
+      }
+    }
+
+    const ai = getGeminiClient();
+
+    // Si hay Gemini configurado, usar compilación multimodal completa (PDF/imágenes/texto)
+    if (ai) {
+      try {
+        const prompt = buildCourseIngestPrompt({
+          title: payload.title || file?.name.replace(/\.[^.]+$/, ''),
+          institution: payload.institution,
+          career: payload.career,
+          branch: payload.branch,
+          level: payload.level,
+          pedagogyStyle: payload.pedagogyStyle,
+          sourceLabel: payload.sourceLabel || file?.name || payload.title
+        });
+
+        const parts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+          { text: decodedText ? `${prompt}\n\nMATERIAL DE ESTUDIO:\n${decodedText.slice(0, 60000)}` : prompt }
+        ];
+        if (file && (file.mimeType === 'application/pdf' || file.mimeType.startsWith('image/'))) {
+          parts.push({
+            inlineData: {
+              mimeType: file.mimeType,
+              data: file.dataBase64
+            }
+          });
+        }
+
+        const response = await ai.models.generateContent({
+          model: GEMINI_MODEL,
+          contents: [{ role: 'user', parts }],
+          config: {
+            responseMimeType: 'application/json'
+          }
+        });
+
+        const textOut = response.text?.trim() ?? '';
+        if (textOut) {
+          const parsedJson = JSON.parse(textOut) as unknown;
+          const validated = validateCoursePack(parsedJson);
+          if (validated.ok) {
+            res.json({ pack: { ...validated.pack, builtIn: false }, mode: 'gemini' });
+            return;
+          }
+        }
+      } catch {
+        // Fallback determinístico si hay texto disponible
+      }
+    }
+
+    if (decodedText) {
+      const pack = compileMaterialHeuristically({
+        title: payload.title || file?.name.replace(/\.[^.]+$/, '') || 'Curso desde material',
+        institution: payload.institution,
+        career: payload.career,
+        branch: payload.branch,
+        level: payload.level,
+        pedagogyStyle: payload.pedagogyStyle,
+        sourceLabel: payload.sourceLabel || file?.name || payload.title,
+        rawText: decodedText
+      });
+      res.json({ pack, mode: 'local-heuristic' });
+      return;
+    }
+
+    res.status(503).json({
+      error: 'PDF_REQUIRES_GEMINI',
+      message:
+        'Para analizar archivos PDF o fotos de pizarrón automáticamente configurá GEMINI_API_KEY en el servidor. También podés pegar el índice o texto del apunte para compilarlo gratis al instante.'
+    });
   });
 
   if (isProduction) {

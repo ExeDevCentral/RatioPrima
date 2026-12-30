@@ -1,19 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  CONTENT_LESSONS,
-  ALL_LESSONS,
-  getLesson,
-  getWorldOfLesson,
-  nextLesson,
-  lessonIndex
-} from '../data/curriculum';
 import type { Lesson, Question } from '../data/types';
 import { useLearning } from '../state/LearningContext';
+import { useCourse } from '../state/CourseContext';
 import Icon from '../components/ui/Icon';
 import { Bar, Pill, ProgressRing, SectionTitle } from '../components/ui/Primitives';
 import RichText, { FormulaCard } from '../components/ui/RichText';
 import MemoryAnchorCard from '../components/ui/MemoryAnchorCard';
 import LabRenderer, { LAB_META } from '../components/labs/LabRenderer';
+import ParametricVisualLab from '../components/labs/ParametricVisualLab';
 import Math3DScene from '../components/labs/Math3DScene';
 import GuidedAnimationStudio, { type StudioTopic } from '../components/labs/GuidedAnimationStudio';
 import { openMathTutor } from '../lib/tutorBridge';
@@ -52,19 +46,17 @@ function studioTopicOf(worldId: string): StudioTopic {
   }
 }
 
-function worldColorOf(lesson: Lesson): string {
-  return getWorldOfLesson(lesson.id)?.color ?? '#22d3ee';
-}
-
 export default function LessonView() {
   const { state, route, openLesson, navigate, recordQuestion, finishLesson, pushToast } = useLearning();
-  const lessonId = route.lessonId ?? ALL_LESSONS[0].id;
-  const lesson = getLesson(lessonId) ?? ALL_LESSONS[0];
-  const world = getWorldOfLesson(lesson.id);
-  const color = worldColorOf(lesson);
+  const { activeLessons, activeWorlds, getUnitForLesson } = useCourse();
+  const lessonId = route.lessonId ?? activeLessons[0].id;
+  const lesson = activeLessons.find((l) => l.id === lessonId) ?? activeLessons[0];
+  const world = activeWorlds.find((w) => w.lessons.some((l) => l.id === lesson.id));
+  const unit = getUnitForLesson(lesson.id);
+  const color = world?.color ?? '#22d3ee';
   const meta = LAB_META[lesson.lab];
-  const index = lessonIndex(lesson.id);
-  const next = nextLesson(lesson.id);
+  const index = activeLessons.findIndex((l) => l.id === lesson.id);
+  const next = index >= 0 && index < activeLessons.length - 1 ? activeLessons[index + 1] : undefined;
   const alreadyCompleted = state.completedLessons.includes(lesson.id);
   const bestScore = state.lessonBest[lesson.id];
 
@@ -116,7 +108,7 @@ export default function LessonView() {
   const allChecked = answeredCount >= totalQuestions;
   const question = lesson.questions[current];
 
-  const overall = Math.round(((index + 1) / ALL_LESSONS.length) * 100);
+  const overall = Math.round(((index + 1) / Math.max(1, activeLessons.length)) * 100);
 
   const wording = useMemo(() => {
     if (scorePercent >= 90) return { title: 'Dominio total', detail: 'Podés explicar este tema a otra persona.', color: '#34d399' };
@@ -198,7 +190,7 @@ export default function LessonView() {
           <ProgressRing value={overall} size={108} stroke={7} color={color}>
             <div className="ring-inner">
               <strong>{index + 1}</strong>
-              <span>de {ALL_LESSONS.length}</span>
+              <span>de {activeLessons.length}</span>
             </div>
           </ProgressRing>
           <div className="lesson-hero-meta">
@@ -382,7 +374,11 @@ export default function LessonView() {
                 title={`Laboratorio: ${meta.name}`}
                 description={meta.blurb}
               />
-              <LabRenderer lesson={lesson} />
+              {unit?.visualBinding ? (
+                <ParametricVisualLab binding={unit.visualBinding} />
+              ) : (
+                <LabRenderer lesson={lesson} />
+              )}
             </section>
           ) : (
             <section className="panel" role="tabpanel" style={{ borderColor: `${color}33` }}>
@@ -672,12 +668,12 @@ export default function LessonView() {
 
       <div className="lesson-adjacent">
         {index > 0 ? (
-          <button className="adjacent-card left" onClick={() => openLesson(ALL_LESSONS[index - 1].id)}>
+          <button className="adjacent-card left" onClick={() => openLesson(activeLessons[index - 1].id)}>
             <span><Icon name="chevron" size={13} className="flip" /> Anterior</span>
-            <strong>{ALL_LESSONS[index - 1].title}</strong>
+            <strong>{activeLessons[index - 1].title}</strong>
           </button>
         ) : <span />}
-        {index < CONTENT_LESSONS.length - 1 && next ? (
+        {next ? (
           <button className="adjacent-card right" onClick={() => openLesson(next.id)}>
             <span>Siguiente <Icon name="chevron" size={13} /></span>
             <strong>{next.title}</strong>
