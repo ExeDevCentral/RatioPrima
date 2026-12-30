@@ -5,6 +5,7 @@ import FocusStudyView from './views/FocusStudyView';
 import CommandPalette from './components/ui/CommandPalette';
 import DiagnosticModal from './components/ui/DiagnosticModal';
 import FsrsReviewModal from './components/ui/FsrsReviewModal';
+import SelfHelpModal from './components/ui/SelfHelpModal';
 import Icon, { type IconName } from './components/ui/Icon';
 import { Bar, Modal, ProgressRing } from './components/ui/Primitives';
 import SymbolsDrawer, { type AssistantTab } from './components/ui/SymbolsDrawer';
@@ -27,6 +28,7 @@ const StepsPracticeView = lazy(() => import('./views/StepsPracticeView'));
 const Cinema3DTutorView = lazy(() => import('./views/Cinema3DTutorView'));
 const MathWorkbench = lazy(() => import('./components/MathWorkbench'));
 const CourseStudioView = lazy(() => import('./views/CourseStudioView'));
+const WelcomeView = lazy(() => import('./views/WelcomeView'));
 
 interface NavItem {
   view: ViewName;
@@ -36,6 +38,7 @@ interface NavItem {
 }
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
+  { view: 'welcome', label: 'Inicio / Guía', icon: 'compass', hint: 'Presentación y primeros pasos' },
   { view: 'dashboard', label: 'Hoy', icon: 'home', hint: 'Tu paso del día' },
   { view: 'courses', label: 'Materias / PDF', icon: 'book', hint: 'Subí tu material o cambiá carrera' },
   { view: 'cinema', label: 'Láser 3D + Chat', icon: 'laser', hint: 'Fórmula de costado y tutor' },
@@ -237,12 +240,14 @@ function TopHUD({
   onOpenDrawer,
   onOpenSearch,
   onOpenDiagnostic,
+  onOpenSelfHelp,
   theme,
   onToggleTheme
 }: {
   onOpenDrawer: (tab: AssistantTab) => void;
   onOpenSearch: () => void;
   onOpenDiagnostic: () => void;
+  onOpenSelfHelp: () => void;
   theme: 'paper' | 'graphite';
   onToggleTheme: () => void;
 }) {
@@ -317,6 +322,15 @@ function TopHUD({
       </div>
 
       <div className="top-hud-right">
+        <button
+          type="button"
+          className="hud-selfhelp-btn"
+          onClick={onOpenSelfHelp}
+          title="Kit de Auto-Ayuda: protocolo SOS, machete rápido, Pomodoro y checklist"
+          aria-label="Abrir Kit de Auto-Ayuda"
+        >
+          <span>¿Te trabaste? Ayuda</span>
+        </button>
         <button
           type="button"
           className="hud-symbols-btn"
@@ -554,10 +568,26 @@ function ViewFallback() {
   );
 }
 
-function RoutedView({ cinemaScene }: { cinemaScene: Scene3DKind }) {
+function RoutedView({
+  cinemaScene,
+  onOpenDiagnostic,
+  onOpenSelfHelp
+}: {
+  cinemaScene: Scene3DKind;
+  onOpenDiagnostic: () => void;
+  onOpenSelfHelp: () => void;
+}) {
   const { route, navigate } = useLearning();
   let viewNode: React.ReactNode;
   switch (route.view) {
+    case 'welcome':
+      viewNode = (
+        <WelcomeView
+          onOpenDiagnostic={onOpenDiagnostic}
+          onOpenSelfHelp={onOpenSelfHelp}
+        />
+      );
+      break;
     case 'map':
       viewNode = <MapView />;
       break;
@@ -621,6 +651,7 @@ function Shell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [fsrsOpen, setFsrsOpen] = useState(false);
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
+  const [selfHelpOpen, setSelfHelpOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [cinemaScene, setCinemaScene] = useState<Scene3DKind>('sets3d');
   const [tutorScene, setTutorScene] = useState<Scene3DKind>('sets3d');
@@ -853,6 +884,13 @@ function Shell() {
           onComplete={handleDiagnosticComplete}
         />
         <FsrsReviewModal open={fsrsOpen} onClose={() => setFsrsOpen(false)} />
+      <SelfHelpModal
+        open={selfHelpOpen}
+        onClose={() => setSelfHelpOpen(false)}
+        onOpenTutor={() => openDrawer('tutor')}
+        onOpenSymbols={() => openDrawer('symbols')}
+        onOpenDiagnostic={() => setDiagnosticOpen(true)}
+      />
         <CommandPalette
           open={searchOpen}
           onClose={() => setSearchOpen(false)}
@@ -888,11 +926,16 @@ function Shell() {
           onOpenDrawer={openDrawer}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenDiagnostic={() => setDiagnosticOpen(true)}
+          onOpenSelfHelp={() => setSelfHelpOpen(true)}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === 'graphite' ? 'paper' : 'graphite'))}
         />
         <main ref={mainRef} className="app-content" key={viewKey} tabIndex={-1}>
-          <RoutedView cinemaScene={cinemaScene} />
+          <RoutedView
+            cinemaScene={cinemaScene}
+            onOpenDiagnostic={() => setDiagnosticOpen(true)}
+            onOpenSelfHelp={() => setSelfHelpOpen(true)}
+          />
         </main>
         <footer className="app-footer">
           <span>RatioPrima · estudio interactivo 3D para matemática del ingreso 2027</span>
@@ -908,6 +951,13 @@ function Shell() {
         onComplete={handleDiagnosticComplete}
       />
       <FsrsReviewModal open={fsrsOpen} onClose={() => setFsrsOpen(false)} />
+      <SelfHelpModal
+        open={selfHelpOpen}
+        onClose={() => setSelfHelpOpen(false)}
+        onOpenTutor={() => openDrawer('tutor')}
+        onOpenSymbols={() => openDrawer('symbols')}
+        onOpenDiagnostic={() => setDiagnosticOpen(true)}
+      />
       <CommandPalette
         open={searchOpen}
         onClose={() => setSearchOpen(false)}

@@ -63,7 +63,8 @@ export type ViewName =
   | 'plan'
   | 'lab'
   | 'workbench'
-  | 'courses';
+  | 'courses'
+  | 'welcome';
 
 export interface Route {
   view: ViewName;
@@ -121,7 +122,8 @@ export const VALID_VIEWS: ViewName[] = [
   'plan',
   'lab',
   'workbench',
-  'courses'
+  'courses',
+  'welcome'
 ];
 
 export function parseHash(rawHash?: string): Route {
