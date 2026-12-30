@@ -12,6 +12,7 @@ export type Scene3DKind =
   | 'wave3d';
 
 export type StoryVisualKind =
+  | 'bag'
   | 'boxes'
   | 'elevator'
   | 'pizza'
@@ -100,30 +101,30 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
         {
           symbol: 'ℕ',
           reads: 'Números naturales',
-          meaning: 'Los números para contar cosas reales desde el 1.',
-          story: 'Imaginá un pastor hace 5.000 años contando ovejas con piedras: 1, 2, 3… Todavía no necesitaba el cero ni los negativos.',
-          visual: 'boxes'
+          meaning: 'Son los números que usamos para contar desde el 1: uno, dos, tres…',
+          story: 'Como contar amigos en el patio o figuritas en la mano: siempre arrancás en 1.',
+          visual: 'bag'
         },
         {
           symbol: '{ 1, 2, 3, … }',
           reads: 'El conjunto formado por 1, 2, 3 y sigue',
-          meaning: 'Las llaves son una bolsa donde metemos esos números; los tres puntos indican que nunca termina.',
-          story: 'Pensá las llaves { } como una mochila con cierre: todo lo que está adentro pertenece al club.',
-          visual: 'belong'
+          meaning: 'Las llaves { } son como una mochila donde guardamos esos números. Los tres puntos significan que nunca termina.',
+          story: 'Podés seguir metiendo números adentro toda la vida: 4, 5, 6… siempre entra uno más.',
+          visual: 'bag'
         },
         {
           symbol: '⊂',
-          reads: 'está incluido en',
-          meaning: 'La caja de la izquierda entra entera adentro de la caja de la derecha.',
-          story: 'Como muñecas rusas (matrioshkas): si metés todos los naturales en una caja un poquito más grande que también trae el 0, entran todos sin sobrar ninguno.',
+          reads: 'está adentro de',
+          meaning: 'Todo lo que está en la caja de la izquierda entra completo adentro de la caja de la derecha.',
+          story: 'Como una caja chica guardada adentro de una caja más grande.',
           visual: 'boxes'
         },
         {
           symbol: 'ℕ₀',
-          reads: 'Naturales con cero',
-          meaning: 'Los mismos naturales, pero agregando el 0 para poder decir "no queda nada".',
-          story: 'Cuando vendiste todas las manzanas del cajón necesitás un símbolo para "vacío": ahí aparece el 0 y nace ℕ₀.',
-          visual: 'elevator'
+          reads: 'Naturales con el cero',
+          meaning: 'Son los mismos números de contar, pero ahora agregamos el 0 para poder decir "no tengo ninguno".',
+          story: 'Si te comiste todos los caramelos de la bolsa, ahora tenés 0: ahí nace ℕ₀.',
+          visual: 'boxes'
         }
       ],
       howToLearn: 'Pensalo como 2 cajas: ℕ es contar manzanas (1, 2, 3…); ℕ₀ agrega "tengo 0 manzanas".'
