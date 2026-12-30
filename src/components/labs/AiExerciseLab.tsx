@@ -15,6 +15,7 @@ import {
   type GeneratedExercise
 } from '../../lib/aiExercise';
 import { formatMathInputAsLatex } from '../../lib/spacedRepetition';
+import { useLearning, xpForAiVerdict } from '../../state/LearningContext';
 import type { Scene3DKind } from './scene3dConfig';
 
 interface AiExerciseLabProps {
@@ -32,12 +33,14 @@ export default function AiExerciseLab({
   onAskTutor,
   compact = false
 }: AiExerciseLabProps) {
+  const { recordAiExerciseAttempt } = useLearning();
   const [selectedTopic, setSelectedTopic] = useState<Scene3DKind>(topicKey);
   const [difficulty, setDifficulty] = useState<ExerciseDifficulty>('facil');
   const [exercise, setExercise] = useState<GeneratedExercise | null>(null);
   const [userSteps, setUserSteps] = useState<string[]>([]);
   const [finalAnswer, setFinalAnswer] = useState('');
   const [audit, setAudit] = useState<ExerciseAuditResult | null>(null);
+  const [lastAwardedXp, setLastAwardedXp] = useState<number | null>(null);
   const [generating, setGenerating] = useState(false);
   const [auditing, setAuditing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -60,6 +63,7 @@ export default function AiExerciseLab({
       setGenerating(true);
       setErrorMsg(null);
       setAudit(null);
+      setLastAwardedXp(null);
       setOpenHints({});
       try {
         const res = await fetch('/api/exercise/generate', {
@@ -100,6 +104,7 @@ export default function AiExerciseLab({
   useEffect(() => {
     setExercise(null);
     setAudit(null);
+    setLastAwardedXp(null);
     setErrorMsg(null);
     setUserSteps([]);
     setFinalAnswer('');
@@ -121,6 +126,7 @@ export default function AiExerciseLab({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          exerciseId: exercise.id,
           topicKey: exercise.topicKey,
           exercise: {
             statement: exercise.statement,
@@ -140,6 +146,16 @@ export default function AiExerciseLab({
         return;
       }
       setAudit(data.audit);
+      const awardedXp = recordAiExerciseAttempt({
+        topicKey: exercise.topicKey,
+        topicTitle: blueprint.label,
+        verdict: data.audit.verdict,
+        score: data.audit.score,
+        exerciseId: exercise.id,
+        statement: exercise.statement,
+        solutionLatex: data.audit.solutionLatex
+      });
+      setLastAwardedXp(awardedXp);
       setStats((prev) => {
         const next = recordAttemptStats(prev, data.audit!);
         saveAiExerciseStats(next);
@@ -153,7 +169,7 @@ export default function AiExerciseLab({
     } finally {
       setAuditing(false);
     }
-  }, [exercise, auditing, finalAnswer, userSteps]);
+  }, [exercise, auditing, finalAnswer, userSteps, blueprint.label, recordAiExerciseAttempt]);
 
   // Global keyboard shortcuts inside this view (Alt+N nuevo, Alt+H pista)
   useEffect(() => {
@@ -224,8 +240,15 @@ export default function AiExerciseLab({
   const activeLatexPreview = useMemo(() => {
     const trimmed = activeValue.trim();
     if (!trimmed) return '';
-    if (/^(no\s*s[eé]|ni\s*idea|no\s*entiendo|ayuda|\?)$/i.test(trimmed)) return '';
-    return formatMathInputAsLatex(trimmed);
+    const normalized = trimmed
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .replace(/[.!?…]+$/g, '')
+      .trim();
+    if (!normalized) return '';
+    if (/^(no\s+se|nose|ni\s+idea|no\s+entiendo|ayuda|\?)$/i.test(normalized)) return '';
+    return formatMathInputAsLatex(trimmed) ?? '';
   }, [activeValue]);
 
   const markStepUnknown = (idx: number) => {
@@ -514,7 +537,23 @@ export default function AiExerciseLab({
             <section className={`ai-ex-audit-card verdict-${audit.verdict}`} aria-live="polite">
               <div className="ai-ex-audit-head">
                 <strong>{audit.headline}</strong>
-                <span className="ai-ex-score">{audit.score}/100</span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    className="ai-ex-xp-badge"
+                    style={{
+                      fontFamily: 'var(--mono)',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      border: '1px solid currentColor',
+                      fontVariantNumeric: 'tabular-nums'
+                    }}
+                  >
+                    +{lastAwardedXp ?? xpForAiVerdict(audit.verdict)} XP
+                  </span>
+                  <span className="ai-ex-score">{audit.score}/100</span>
+                </div>
               </div>
 
               <div className="ai-ex-takeaway">

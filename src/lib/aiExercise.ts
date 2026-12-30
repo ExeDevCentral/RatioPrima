@@ -18,7 +18,7 @@ export interface GeneratedExercise {
   steps: ExerciseStepSpec[];
   finalLabel: string;
   finalPlaceholder: string;
-  createdBy: 'gemini';
+  createdBy: 'gemini' | 'engine';
 }
 
 export interface StepAuditFeedback {
@@ -36,7 +36,7 @@ export interface ExerciseAuditResult {
   lessonTakeaway: string;
   solutionLatex: string;
   nextChallengeTip: string;
-  auditedBy: 'gemini';
+  auditedBy: 'gemini' | 'engine' | 'hybrid';
 }
 
 export interface TopicExerciseBlueprint {
@@ -224,7 +224,8 @@ export function isValidDifficulty(value: unknown): value is ExerciseDifficulty {
 export function validateGeneratedExercise(
   raw: unknown,
   topicKey: Scene3DKind,
-  difficulty: ExerciseDifficulty
+  difficulty: ExerciseDifficulty,
+  createdBy: GeneratedExercise['createdBy'] = 'gemini'
 ): GeneratedExercise | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -269,11 +270,15 @@ export function validateGeneratedExercise(
     steps,
     finalLabel,
     finalPlaceholder,
-    createdBy: 'gemini'
+    createdBy
   };
 }
 
-export function validateAuditResult(raw: unknown, stepCount: number): ExerciseAuditResult | null {
+export function validateAuditResult(
+  raw: unknown,
+  stepCount: number,
+  auditedBy: ExerciseAuditResult['auditedBy'] = 'gemini'
+): ExerciseAuditResult | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
 
@@ -333,7 +338,7 @@ export function validateAuditResult(raw: unknown, stepCount: number): ExerciseAu
     lessonTakeaway,
     solutionLatex,
     nextChallengeTip,
-    auditedBy: 'gemini'
+    auditedBy
   };
 }
 

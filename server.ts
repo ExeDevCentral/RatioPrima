@@ -1,21 +1,170 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
 import {
   TOPIC_EXERCISE_BLUEPRINTS,
-  isValidDifficulty,
-  isValidTopicKey,
   validateAuditResult,
   validateGeneratedExercise,
   type ExerciseDifficulty
 } from './src/lib/aiExercise.ts';
+import type { Scene3DKind } from './src/components/labs/scene3dConfig.ts';
+import {
+  auditExerciseLocally,
+  generateVerifiedExercise,
+  type VerifiedExerciseRecord
+} from './src/lib/mathEngine.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
+const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+
+// ---------------------------------------------------------------------------
+// Registro en memoria con TTL (30 min, máx 500 ejercicios)
+// ---------------------------------------------------------------------------
+
+const EXERCISE_TTL_MS = 30 * 60 * 1000;
+const EXERCISE_STORE_MAX = 500;
+
+interface StoredExerciseEntry {
+  createdAt: number;
+  verified?: VerifiedExerciseRecord;
+}
+
+const exerciseRegistry = new Map<string, StoredExerciseEntry>();
+
+function pruneExerciseRegistry(now = Date.now()): void {
+  for (const [id, entry] of exerciseRegistry.entries()) {
+    if (now - entry.createdAt > EXERCISE_TTL_MS) {
+      exerciseRegistry.delete(id);
+    }
+  }
+  while (exerciseRegistry.size >= EXERCISE_STORE_MAX) {
+    const oldestKey = exerciseRegistry.keys().next().value;
+    if (!oldestKey) break;
+    exerciseRegistry.delete(oldestKey);
+  }
+}
+
+function registerExercise(id: string, verified?: VerifiedExerciseRecord): void {
+  const now = Date.now();
+  pruneExerciseRegistry(now);
+  exerciseRegistry.set(id, { createdAt: now, verified });
+}
+
+function getRegisteredExercise(id: string | undefined): StoredExerciseEntry | null {
+  if (!id) return null;
+  const entry = exerciseRegistry.get(id);
+  if (!entry) return null;
+  if (Date.now() - entry.createdAt > EXERCISE_TTL_MS) {
+    exerciseRegistry.delete(id);
+    return null;
+  }
+  return entry;
+}
+
+// ---------------------------------------------------------------------------
+// Validación Zod de payloads
+// ---------------------------------------------------------------------------
+
+const TOPIC_KEYS = [
+  'sets3d',
+  'powers3d',
+  'righttriangle3d',
+  'helix3d',
+  'cube3d',
+  'parabola3d',
+  'rational3d',
+  'planes3d',
+  'wave3d'
+] as const satisfies readonly Scene3DKind[];
+
+const topicKeySchema = z.enum(TOPIC_KEYS);
+const difficultySchema = z.enum(['facil', 'medio', 'examen']);
+
+const tutorRequestSchema = z.object({
+  message: z
+    .string({ message: 'Escribí una pregunta matemática.' })
+    .trim()
+    .min(1, 'Escribí una pregunta matemática.')
+    .max(800, 'La pregunta es demasiado larga (máximo 800 caracteres).'),
+  simpleMode: z.boolean().optional(),
+  sceneLabel: z.string().max(120).optional(),
+  context: z
+    .object({
+      lessonTitle: z.string().max(140).optional(),
+      activeFormula: z.string().max(200).optional(),
+      buildStepTitle: z.string().max(140).optional(),
+      buildStepFormula: z.string().max(200).optional()
+    })
+    .optional(),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'tutor']),
+        text: z.string().max(400)
+      })
+    )
+    .max(20)
+    .optional()
+});
+
+const generateExerciseSchema = z.object({
+  topicKey: topicKeySchema,
+  difficulty: difficultySchema.optional().default('medio'),
+  avoidStatements: z.array(z.string().max(240)).max(20).optional().default([]),
+  preferAi: z.boolean().optional().default(false),
+  preferEngine: z.boolean().optional().default(false)
+});
+
+const auditExerciseSchema = z.object({
+  topicKey: topicKeySchema,
+  exerciseId: z.string().trim().min(1).max(120).optional(),
+  exercise: z
+    .object({
+      id: z.string().trim().min(1).max(120).optional(),
+      statement: z.string().trim().min(1).max(500),
+      formulaLatex: z.string().max(300).optional().default(''),
+      steps: z
+        .array(
+          z.object({
+            label: z.string().max(160).optional()
+          })
+        )
+        .min(1)
+        .max(4)
+    })
+    .optional(),
+  userSteps: z.array(z.string().max(240)).max(4).optional().default([]),
+  finalAnswer: z.string().max(240).optional().default('')
+});
+
+// Filtro anti-proxy abierto para enunciados no registrados en el servidor
+const NON_MATH_ABUSE_PATTERNS = [
+  /ignore\s+(all\s+)?(previous|prior)\s+instructions/i,
+  /ignor[aá]\s+(todas\s+)?las\s+instrucciones/i,
+  /\bsystem\s*prompt\b/i,
+  /\b(escrib[ií]|redact[aá]|traduc[ií]|resum[ií])\s+(un\s+)?(poema|cuento|ensayo|mail|correo|c[oó]digo|receta|art[ií]culo)/i,
+  /\b(python|javascript|typescript|html|css|sql|bash|curl)\b/i,
+  /\b(receta|hor[oó]scopo|pol[ií]tica|f[uú]tbol|chiste)\b/i
+];
+
+function isPlausibleMathStatement(statement: string): boolean {
+  if (statement.length < 6 || statement.length > 320) return false;
+  if (NON_MATH_ABUSE_PATTERNS.some((re) => re.test(statement))) return false;
+  const hasMathCue =
+    /[\d=+\-*/^√π≤≥<>|(){}\[\]]/.test(statement) ||
+    /\b(ecuaci[oó]n|inecuaci[oó]n|tri[aá]ngulo|sen|cos|tan|m[oó]dulo|fracci[oó]n|ra[ií]z|potencia|polinomio|factoriz|sistema|intervalo|radian|grados|hipotenusa|cateto|distancia|n[uú]mero)\b/i.test(
+      statement
+    );
+  return hasMathCue;
+}
 
 const SYSTEM_INSTRUCTION = `Sos el Tutor Socrático exclusivo de Matemática de RatioPrima (ingreso terciario, politécnico e ingeniería en Argentina, idioma español rioplatense claro, cercano y riguroso).
 
@@ -29,19 +178,6 @@ REGLAS ESTRICTAS:
    - Usá notación matemática limpia: si incluís una fórmula principal, ponela en el campo "formula" como LaTeX válido SIN delimitadores $$ ni $ (ej: "2x + 4 = 10 \\implies x = 3"). Si no hace falta fórmula, dejá "formula" vacío ("").
    - En "reply", podés usar negrita **así** y saltos de línea \\n, con un tono sereno y motivador sin exageraciones ni emojis excesivos.
 3. ETIQUETA "topicBadge": una etiqueta corta de 1 a 3 palabras (ej: "Álgebra", "Trigonometría", "Fracciones", "Símbolos", "Geometría 3D", "Fuera de tema").`;
-
-interface TutorRequestBody {
-  message?: string;
-  simpleMode?: boolean;
-  sceneLabel?: string;
-  context?: {
-    lessonTitle?: string;
-    activeFormula?: string;
-    buildStepTitle?: string;
-    buildStepFormula?: string;
-  };
-  history?: Array<{ role: 'user' | 'tutor'; text: string }>;
-}
 
 const TUTOR_RESPONSE_SCHEMA = {
   type: 'object',
@@ -75,11 +211,10 @@ function getGeminiClient(): GoogleGenAI | null {
   });
 }
 
-function sanitizeHistory(raw: TutorRequestBody['history']): string {
+function sanitizeHistory(raw: Array<{ role: 'user' | 'tutor'; text: string }> | undefined): string {
   if (!Array.isArray(raw) || raw.length === 0) return '';
   return raw
     .slice(-6)
-    .filter((item) => item && typeof item.text === 'string' && (item.role === 'user' || item.role === 'tutor'))
     .map((item) => `${item.role === 'user' ? 'Alumno' : 'Tutor'}: ${item.text.slice(0, 400).replace(/\s+/g, ' ')}`)
     .join('\n');
 }
@@ -122,7 +257,7 @@ const EXERCISE_GENERATE_SCHEMA = {
 } as const;
 
 const EXERCISE_AUDIT_SYSTEM = `Sos un auditor pedagógico de matemática para el cuadernillo "Matemática · Ingreso Terciario 2027" (UNR, Argentina).
-Primero RESOLVÉ el ejercicio vos mismo con rigor absoluto. Después AUDITÁ paso a paso lo que escribió el estudiante y su respuesta final.
+Primero RESOLVÉ el ejercicio vos mismo con rigor absoluto (o usá la SOLUCIÓN VERIFICADA si el sistema te la provee como referencia autoritativa). Después AUDITÁ paso a paso lo que escribió el estudiante y su respuesta final.
 
 REGLAS:
 1. Aceptá equivalencias matemáticas válidas (coma o punto decimal, fracciones equivalentes como 1/2 = 0.5 = 0,5, espacios distintos, "x=3" o "3", raíces escritas como sqrt(2) o √2, potencias como x^2 o x², intervalos con ; o ,).
@@ -177,29 +312,56 @@ const EXERCISE_AUDIT_SCHEMA = {
 
 async function startServer() {
   const app = express();
+
+  app.use(helmet({ contentSecurityPolicy: false }));
   app.use(express.json({ limit: '64kb' }));
+
+  const tutorLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'RATE_LIMITED',
+      message: 'Hiciste demasiadas consultas al tutor en un minuto. Esperá unos segundos y volvé a intentar.'
+    }
+  });
+
+  const exerciseLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 25,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'RATE_LIMITED',
+      message: 'Alcanzaste el límite de ejercicios por minuto (25). Esperá unos segundos antes de continuar.'
+    }
+  });
+
+  app.use('/api/tutor', tutorLimiter);
+  app.use('/api/exercise', exerciseLimiter);
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       ok: true,
+      engineReady: true,
       geminiConfigured: Boolean(getGeminiClient()),
+      model: GEMINI_MODEL
     });
   });
 
   app.post('/api/tutor', async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as TutorRequestBody;
-    const message = typeof body.message === 'string' ? body.message.trim() : '';
-
-    if (!message) {
-      res.status(400).json({ error: 'MISSING_MESSAGE', message: 'Escribí una pregunta matemática.' });
+    const parsedBody = tutorRequestSchema.safeParse(req.body ?? {});
+    if (!parsedBody.success) {
+      const firstIssue = parsedBody.error.issues[0];
+      res.status(400).json({
+        error: 'INVALID_REQUEST',
+        message: firstIssue?.message || 'Solicitud inválida para el tutor.'
+      });
       return;
     }
 
-    if (message.length > 800) {
-      res.status(400).json({ error: 'MESSAGE_TOO_LONG', message: 'La pregunta es demasiado larga (máximo 800 caracteres).' });
-      return;
-    }
-
+    const body = parsedBody.data;
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
@@ -210,11 +372,11 @@ async function startServer() {
     }
 
     const ctxParts: string[] = [];
-    if (body.sceneLabel) ctxParts.push(`Escena 3D activa: ${String(body.sceneLabel).slice(0, 120)}`);
-    if (body.context?.lessonTitle) ctxParts.push(`Lección actual: ${String(body.context.lessonTitle).slice(0, 140)}`);
-    if (body.context?.activeFormula) ctxParts.push(`Fórmula visible: ${String(body.context.activeFormula).slice(0, 200)}`);
-    if (body.context?.buildStepTitle) ctxParts.push(`Paso visual actual: ${String(body.context.buildStepTitle).slice(0, 140)}`);
-    if (body.context?.buildStepFormula) ctxParts.push(`Fórmula del paso: ${String(body.context.buildStepFormula).slice(0, 200)}`);
+    if (body.sceneLabel) ctxParts.push(`Escena 3D activa: ${body.sceneLabel}`);
+    if (body.context?.lessonTitle) ctxParts.push(`Lección actual: ${body.context.lessonTitle}`);
+    if (body.context?.activeFormula) ctxParts.push(`Fórmula visible: ${body.context.activeFormula}`);
+    if (body.context?.buildStepTitle) ctxParts.push(`Paso visual actual: ${body.context.buildStepTitle}`);
+    if (body.context?.buildStepFormula) ctxParts.push(`Fórmula del paso: ${body.context.buildStepFormula}`);
 
     const historyText = sanitizeHistory(body.history);
     const simpleNote = body.simpleMode
@@ -224,14 +386,14 @@ async function startServer() {
       simpleNote,
       ctxParts.length > 0 ? `Contexto de estudio:\n${ctxParts.join('\n')}` : '',
       historyText ? `Conversación reciente:\n${historyText}` : '',
-      `Pregunta del alumno:\n${message}`,
+      `Pregunta del alumno:\n${body.message}`,
     ]
       .filter(Boolean)
       .join('\n\n');
 
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
+        model: GEMINI_MODEL,
         input: composedPrompt,
         system_instruction: SYSTEM_INSTRUCTION,
         generation_config: {
@@ -291,34 +453,35 @@ async function startServer() {
   });
 
   app.post('/api/exercise/generate', async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as {
-      topicKey?: unknown;
-      difficulty?: unknown;
-      avoidStatements?: unknown;
-    };
-
-    if (!isValidTopicKey(body.topicKey)) {
-      res.status(400).json({ error: 'INVALID_TOPIC', message: 'Tema del cuadernillo inválido.' });
-      return;
-    }
-
-    const difficulty: ExerciseDifficulty = isValidDifficulty(body.difficulty) ? body.difficulty : 'medio';
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
-        error: 'GEMINI_NOT_CONFIGURED',
-        message: 'La clave de Gemini no está configurada en el servidor.',
+    const parsedBody = generateExerciseSchema.safeParse(req.body ?? {});
+    if (!parsedBody.success) {
+      res.status(400).json({
+        error: 'INVALID_REQUEST',
+        message: 'Tema o parámetros del ejercicio inválidos.'
       });
       return;
     }
 
-    const bp = TOPIC_EXERCISE_BLUEPRINTS[body.topicKey];
-    const avoid = Array.isArray(body.avoidStatements)
-      ? body.avoidStatements
-          .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-          .slice(-5)
-          .map((s) => `- ${s.slice(0, 140)}`)
-      : [];
+    const { topicKey, difficulty, avoidStatements, preferAi, preferEngine } = parsedBody.data;
+    const ai = getGeminiClient();
+
+    // Estrategia híbrida inteligente:
+    // - Sin API key, con preferEngine=true, o en facil/medio sin preferAi=true -> motor determinista (0 ms, 100% exactitud)
+    // - Con API key en examen o preferAi=true -> Gemini con fallback automático al motor determinista
+    const shouldUseEngineFirst = !ai || preferEngine || (difficulty !== 'examen' && !preferAi);
+
+    if (shouldUseEngineFirst) {
+      const verified = generateVerifiedExercise(topicKey, difficulty as ExerciseDifficulty, avoidStatements);
+      registerExercise(verified.exercise.id, verified);
+      res.json({ exercise: verified.exercise });
+      return;
+    }
+
+    const bp = TOPIC_EXERCISE_BLUEPRINTS[topicKey];
+    const avoid = avoidStatements
+      .filter((s) => s.trim().length > 0)
+      .slice(-5)
+      .map((s) => `- ${s.slice(0, 140)}`);
 
     const diffDesc =
       difficulty === 'facil'
@@ -341,7 +504,7 @@ async function startServer() {
 
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
+        model: GEMINI_MODEL,
         input: prompt,
         system_instruction: EXERCISE_GENERATE_SYSTEM,
         generation_config: { thinking_level: 'minimal' },
@@ -354,97 +517,118 @@ async function startServer() {
       });
 
       const rawText = interaction.output_text?.trim() ?? '';
-      if (!rawText) {
-        res.status(502).json({
-          error: 'EMPTY_RESPONSE',
-          message: 'La IA devolvió un ejercicio vacío. Intentá de nuevo.',
-        });
-        return;
+      if (rawText) {
+        const parsed = JSON.parse(rawText) as unknown;
+        const exercise = validateGeneratedExercise(parsed, topicKey, difficulty, 'gemini');
+        if (exercise) {
+          registerExercise(exercise.id);
+          res.json({ exercise });
+          return;
+        }
       }
-
-      const parsed = JSON.parse(rawText) as unknown;
-      const exercise = validateGeneratedExercise(parsed, body.topicKey, difficulty);
-      if (!exercise) {
-        res.status(502).json({
-          error: 'INVALID_EXERCISE_FORMAT',
-          message: 'La IA devolvió un formato incompleto. Probá generar otro.',
-        });
-        return;
-      }
-
-      res.json({ exercise });
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : 'Error al generar ejercicio con Gemini.';
-      res.status(502).json({
-        error: 'GEMINI_UPSTREAM_ERROR',
-        message: detail,
-      });
+    } catch {
+      // Fallback automático al motor determinista verificado
     }
+
+    const fallback = generateVerifiedExercise(topicKey, difficulty as ExerciseDifficulty, avoidStatements);
+    registerExercise(fallback.exercise.id, fallback);
+    res.json({ exercise: fallback.exercise });
   });
 
   app.post('/api/exercise/audit', async (req: Request, res: Response) => {
-    const body = (req.body ?? {}) as {
-      topicKey?: unknown;
-      exercise?: {
-        statement?: unknown;
-        formulaLatex?: unknown;
-        steps?: Array<{ label?: unknown }>;
-      };
-      userSteps?: unknown;
-      finalAnswer?: unknown;
-    };
-
-    if (!isValidTopicKey(body.topicKey)) {
-      res.status(400).json({ error: 'INVALID_TOPIC', message: 'Tema inválido.' });
-      return;
-    }
-
-    const statement = typeof body.exercise?.statement === 'string' ? body.exercise.statement.trim() : '';
-    const formulaLatex = typeof body.exercise?.formulaLatex === 'string' ? body.exercise.formulaLatex.trim() : '';
-    const stepLabels = Array.isArray(body.exercise?.steps)
-      ? body.exercise!.steps.slice(0, 4).map((s, idx) => (typeof s?.label === 'string' && s.label.trim() ? s.label.trim().slice(0, 120) : `Paso ${idx + 1}`))
-      : [];
-    const userSteps = Array.isArray(body.userSteps)
-      ? body.userSteps.slice(0, 4).map((v) => (typeof v === 'string' ? v.trim().slice(0, 200) : ''))
-      : [];
-    const finalAnswer = typeof body.finalAnswer === 'string' ? body.finalAnswer.trim().slice(0, 240) : '';
-
-    if (!statement || stepLabels.length === 0) {
-      res.status(400).json({ error: 'MISSING_EXERCISE', message: 'Falta el ejercicio a auditar.' });
-      return;
-    }
-
-    if (!finalAnswer && userSteps.every((s) => !s)) {
-      res.status(400).json({ error: 'EMPTY_ANSWER', message: 'Escribí al menos un paso o tu respuesta final antes de auditar.' });
-      return;
-    }
-
-    const ai = getGeminiClient();
-    if (!ai) {
-      res.status(503).json({
-        error: 'GEMINI_NOT_CONFIGURED',
-        message: 'La clave de Gemini no está configurada en el servidor.',
+    const parsedBody = auditExerciseSchema.safeParse(req.body ?? {});
+    if (!parsedBody.success) {
+      res.status(400).json({
+        error: 'INVALID_REQUEST',
+        message: 'Faltan datos válidos del ejercicio a auditar.'
       });
       return;
     }
 
-    const bp = TOPIC_EXERCISE_BLUEPRINTS[body.topicKey];
-    const workLines = stepLabels.map((label, idx) => `Paso ${idx} — ${label}: "${userSteps[idx] || '(vacío)'}"`);
+    const { topicKey, exercise, userSteps, finalAnswer } = parsedBody.data;
+    const exerciseId = parsedBody.data.exerciseId || exercise?.id;
+    const cleanSteps = userSteps.map((v) => v.trim());
+    const cleanFinal = finalAnswer.trim();
+
+    if (!cleanFinal && cleanSteps.every((s) => !s)) {
+      res.status(400).json({
+        error: 'EMPTY_ANSWER',
+        message: 'Escribí al menos un paso o tu respuesta final antes de auditar.'
+      });
+      return;
+    }
+
+    const registered = getRegisteredExercise(exerciseId);
+    const verified = registered?.verified;
+
+    // Si no está registrado en el servidor, requerimos exercise válido y aplicamos filtro anti-proxy abierto
+    if (!registered) {
+      if (!exercise || !exercise.statement || exercise.steps.length === 0) {
+        res.status(400).json({ error: 'MISSING_EXERCISE', message: 'Falta el ejercicio a auditar.' });
+        return;
+      }
+      if (!isPlausibleMathStatement(exercise.statement)) {
+        res.status(400).json({
+          error: 'INVALID_MATH_STATEMENT',
+          message: 'El enunciado enviado no corresponde a un ejercicio matemático válido.'
+        });
+        return;
+      }
+    }
+
+    const ai = getGeminiClient();
+
+    // Caso 1: Ejercicio verificado en registro y sin Gemini -> auditoría local instantánea (200)
+    if (verified && !ai) {
+      const audit = auditExerciseLocally(verified, cleanSteps, cleanFinal);
+      res.json({ audit });
+      return;
+    }
+
+    // Caso 2: Sin registro verificado y sin Gemini
+    if (!ai) {
+      res.status(503).json({
+        error: 'GEMINI_NOT_CONFIGURED',
+        message: 'Generá un ejercicio nuevo para auditarlo automáticamente con el motor matemático local.'
+      });
+      return;
+    }
+
+    const statement = verified?.exercise.statement ?? exercise?.statement ?? '';
+    const formulaLatex = verified?.exercise.formulaLatex ?? exercise?.formulaLatex ?? '';
+    const stepLabels = verified
+      ? verified.exercise.steps.map((s) => s.label)
+      : (exercise?.steps ?? []).map((s, idx) => (s.label?.trim() ? s.label.trim().slice(0, 120) : `Paso ${idx + 1}`));
+
+    const bp = TOPIC_EXERCISE_BLUEPRINTS[topicKey];
+    const workLines = stepLabels.map((label, idx) => `Paso ${idx} — ${label}: "${cleanSteps[idx] || '(vacío)'}"`);
+
+    const referenceBlock = verified
+      ? [
+          'SOLUCIÓN VERIFICADA AUTORITATIVA (usala como verdad matemática absoluta; no contradigas estos resultados):',
+          `- Pasos esperados: ${verified.expectedSteps.map((st, idx) => `Paso ${idx}: ${st}`).join(' | ')}`,
+          `- Respuesta final esperada: ${verified.expectedAnswer}`,
+          `- Resolución LaTeX: ${verified.solutionLatex}`
+        ].join('\n')
+      : '';
 
     const prompt = [
       `Tema: ${bp.label} (${bp.pages})`,
       `Enunciado: ${statement}`,
       formulaLatex ? `Fórmula (LaTeX): ${formulaLatex}` : '',
+      referenceBlock,
       `Trabajo del estudiante:\n${workLines.join('\n')}`,
-      `Respuesta final del estudiante: "${finalAnswer || '(vacía)'}"`,
-      'Resolvé el ejercicio primero, verificá cada cuenta y auditá lo que hizo el estudiante.'
+      `Respuesta final del estudiante: "${cleanFinal || '(vacía)'}"`,
+      verified
+        ? 'Auditá el trabajo del estudiante comparando contra la solución verificada autoritativa.'
+        : 'Resolvé el ejercicio primero, verificá cada cuenta y auditá lo que hizo el estudiante.'
     ]
       .filter(Boolean)
       .join('\n\n');
 
     try {
       const interaction = await ai.interactions.create({
-        model: 'gemini-3.5-flash-lite',
+        model: GEMINI_MODEL,
         input: prompt,
         system_instruction: EXERCISE_AUDIT_SYSTEM,
         generation_config: { thinking_level: 'low' },
@@ -457,26 +641,29 @@ async function startServer() {
       });
 
       const rawText = interaction.output_text?.trim() ?? '';
-      if (!rawText) {
-        res.status(502).json({
-          error: 'EMPTY_RESPONSE',
-          message: 'El auditor de IA devolvió una respuesta vacía.',
-        });
+      if (rawText) {
+        const parsed = JSON.parse(rawText) as unknown;
+        const audit = validateAuditResult(parsed, stepLabels.length, verified ? 'hybrid' : 'gemini');
+        if (audit) {
+          res.json({ audit });
+          return;
+        }
+      }
+
+      if (verified) {
+        res.json({ audit: auditExerciseLocally(verified, cleanSteps, cleanFinal) });
         return;
       }
 
-      const parsed = JSON.parse(rawText) as unknown;
-      const audit = validateAuditResult(parsed, stepLabels.length);
-      if (!audit) {
-        res.status(502).json({
-          error: 'INVALID_AUDIT_FORMAT',
-          message: 'No pudimos interpretar la auditoría. Intentá de nuevo.',
-        });
-        return;
-      }
-
-      res.json({ audit });
+      res.status(502).json({
+        error: 'INVALID_AUDIT_FORMAT',
+        message: 'No pudimos interpretar la auditoría. Intentá de nuevo.',
+      });
     } catch (err) {
+      if (verified) {
+        res.json({ audit: auditExerciseLocally(verified, cleanSteps, cleanFinal) });
+        return;
+      }
       const detail = err instanceof Error ? err.message : 'Error al auditar con Gemini.';
       res.status(502).json({
         error: 'GEMINI_UPSTREAM_ERROR',
@@ -503,7 +690,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`RatioPrima server listening on http://localhost:${PORT}`);
+    console.log(`RatioPrima server listening on http://localhost:${PORT} (model: ${GEMINI_MODEL})`);
   });
 }
 

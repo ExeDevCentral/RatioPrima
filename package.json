@@ -1,7 +1,8 @@
 {
-  "name": "react-example",
+  "name": "ratio-prima",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.0.0",
+  "description": "Plataforma interactiva de matemática para ingreso universitario (UNR) con laboratorios 3D, motor híbrido determinístico + Gemini IA, gamificación y repaso espaciado FSRS.",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -10,7 +11,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "test": "node --test tests/*.test.ts",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "verify": "npm test && npm run lint && npm run build"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

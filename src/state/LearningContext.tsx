@@ -17,8 +17,38 @@ import {
   type XpResult
 } from '../lib/gamification';
 import { clearProgress, loadProgress, saveProgress } from '../lib/storage';
+import { getMemoryAnchorForTopic } from '../data/memoryAnchors';
+import { loadFsrsDeck, saveFsrsDeck, scheduleReview, type ReviewGrade } from '../lib/spacedRepetition';
 import { burstConfetti } from '../lib/fx';
 import { playBadge, playCorrect, playLevelUp, playWrong, setSoundEnabled } from '../lib/sfx';
+
+export type AiExerciseVerdict = 'correcto' | 'casi' | 'revisar';
+
+export interface AiExerciseAttemptInput {
+  topicKey: string;
+  topicTitle: string;
+  verdict: AiExerciseVerdict;
+  score: number;
+  exerciseId: string;
+  statement: string;
+  solutionLatex?: string;
+}
+
+export const AI_VERDICT_XP: Record<AiExerciseVerdict, number> = {
+  correcto: 30,
+  casi: 15,
+  revisar: 5
+};
+
+export function xpForAiVerdict(verdict: AiExerciseVerdict): number {
+  return AI_VERDICT_XP[verdict] ?? 5;
+}
+
+export function fsrsGradeForAiVerdict(verdict: AiExerciseVerdict): ReviewGrade {
+  if (verdict === 'correcto') return 'good';
+  if (verdict === 'casi') return 'hard';
+  return 'again';
+}
 
 export type ViewName =
   | 'dashboard'
@@ -58,6 +88,7 @@ interface LearningContextValue {
   navigate: (view: ViewName, lessonId?: string) => void;
   openLesson: (lessonId: string) => void;
   recordQuestion: (question: Question, correct: boolean, xp?: number) => void;
+  recordAiExerciseAttempt: (attempt: AiExerciseAttemptInput) => number;
   finishLesson: (lessonId: string, scorePercent: number) => void;
   finishQuiz: (correct: number, total: number) => void;
   saveExam: (result: { id: string; score: number; total: number; passed: boolean; worldId?: string }) => void;
@@ -76,12 +107,27 @@ interface LearningContextValue {
 
 const LearningContext = createContext<LearningContextValue | null>(null);
 
-function parseHash(): Route {
-  if (typeof window === 'undefined') return { view: 'dashboard' };
-  const hash = window.location.hash.replace(/^#\/?/, '');
+export const VALID_VIEWS: ViewName[] = [
+  'dashboard',
+  'map',
+  'lesson',
+  'practice',
+  'steps',
+  'exercises',
+  'cinema',
+  'exam',
+  'progress',
+  'plan',
+  'lab',
+  'workbench'
+];
+
+export function parseHash(rawHash?: string): Route {
+  const source = rawHash ?? (typeof window !== 'undefined' ? window.location.hash : '');
+  if (!source) return { view: 'dashboard' };
+  const hash = source.replace(/^#\/?/, '');
   const [view, lessonId] = hash.split('/');
-  const views: ViewName[] = ['dashboard', 'map', 'lesson', 'practice', 'steps', 'exercises', 'cinema', 'exam', 'progress', 'plan', 'lab'];
-  if (views.includes(view as ViewName)) {
+  if (VALID_VIEWS.includes(view as ViewName)) {
     return { view: view as ViewName, lessonId };
   }
   return { view: 'dashboard' };
@@ -178,6 +224,54 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
         setState(result.state);
         playWrong();
       }
+    },
+    [state, applyResult]
+  );
+
+  const recordAiExerciseAttempt = useCallback(
+    (attempt: AiExerciseAttemptInput): number => {
+      const earnedXp = xpForAiVerdict(attempt.verdict);
+      const isCorrect = attempt.verdict === 'correcto';
+      const result = addXp(state, earnedXp, {
+        questions: 1,
+        correct: isCorrect ? 1 : 0,
+        awardAchievements: true
+      });
+
+      const title =
+        attempt.verdict === 'correcto'
+          ? 'Ejercicio IA resuelto'
+          : attempt.verdict === 'casi'
+            ? 'Ejercicio IA casi listo'
+            : 'Práctica IA registrada';
+
+      applyResult(result, {
+        title,
+        detail: `${attempt.topicTitle} · +${earnedXp} XP (${attempt.score}/100)`
+      });
+
+      if (attempt.verdict === 'correcto') {
+        playCorrect(1);
+      } else if (attempt.verdict === 'revisar') {
+        playWrong();
+      }
+
+      if (typeof window !== 'undefined') {
+        try {
+          const grade = fsrsGradeForAiVerdict(attempt.verdict);
+          const anchor = getMemoryAnchorForTopic(attempt.topicTitle || attempt.topicKey);
+          let deck = loadFsrsDeck();
+          deck = scheduleReview(deck, `anchor:${anchor.worldId}`, grade).deck;
+          if (attempt.verdict !== 'correcto') {
+            deck = scheduleReview(deck, `ai:${attempt.exerciseId}`, grade).deck;
+          }
+          saveFsrsDeck(deck);
+        } catch {
+          // Ignorar errores de almacenamiento FSRS en modo restringido.
+        }
+      }
+
+      return earnedXp;
     },
     [state, applyResult]
   );
@@ -289,6 +383,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       navigate,
       openLesson,
       recordQuestion,
+      recordAiExerciseAttempt,
       finishLesson,
       finishQuiz,
       saveExam,
@@ -313,6 +408,7 @@ export function LearningProvider({ children }: { children: React.ReactNode }) {
       navigate,
       openLesson,
       recordQuestion,
+      recordAiExerciseAttempt,
       finishLesson,
       finishQuiz,
       saveExam,
