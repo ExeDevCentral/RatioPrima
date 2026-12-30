@@ -1,0 +1,6 @@
+{
+  "name": "RatioPrima",
+  "description": "Estudio interactivo 3D de fundamentos matemáticos, práctica guiada desde Nivel 0, repetición espaciada FSRS y tutor socrático con Gemini para ingreso terciario e ingeniería.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
