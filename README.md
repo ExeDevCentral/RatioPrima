@@ -1,77 +1,145 @@
-# RatioPrima v2
+# RatioPrima
 
-Plataforma interactiva de matemática diseñada para la preparación de ingreso universitario (cuadernillo UNR), combinando visualización 2D/3D, práctica guiada paso a paso, un motor híbrido de verificación (determinístico + IA con Gemini), gamificación y repaso espaciado con FSRS.
+**Plataforma adaptativa de estudio interactivo para Matemática e Ingeniería (Pre-Universitario y Universitario).**
 
-## Características principales
+Subís tu cuadernillo, programa de cátedra o guía de TP (PDF, foto o texto) y el sistema compila un **CoursePack** vivo respetando el orden exacto de tus unidades: traduce fórmulas en lenguaje humano, instancia laboratorios visuales 2D/3D y genera ejercicios verificados determinísticamente con `mathjs` (cero alucinaciones).
 
-- **Currículo estructurado en 8 mundos:** Números reales, operaciones y potencias, trigonometría, álgebra, ecuaciones, inecuaciones, sistemas de ecuaciones y simulacros de examen, más un plan de estudio de 60 días y un Workbench simbólico (`#/workbench`).
-- **Laboratorios interactivos 2D y 3D:** Escenas Three.js guiadas paso a paso con trazado láser sincronizado con fórmulas KaTeX y gráficas interactivas con Mafs.
-- **Motor híbrido de ejercicios y tutoría IA:**
-  - **Verificación determinística:** evaluación algebraica/numérica con `mathjs` y análisis de errores frecuentes (signo, dominio, despeje).
-  - **Generación y auditoría asistida por Gemini (`@google/genai`):** creación de ejercicios por tema y dificultad (`facil`, `medio`, `examen`) y auditoría paso a paso con resolución modelo en LaTeX.
-- **Gamificación integrada:** sistema de XP, niveles, monedas, racha diaria, meta diaria y logros desbloqueables persistidos en el navegador.
-- **Repaso espaciado (FSRS):** programación adaptativa de tarjetas de memoria (`ts-fsrs`) sobre anclas conceptuales y ejercicios de refuerzo cuando una auditoría requiere revisión.
+![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=0f172a)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-111827?logo=express&logoColor=white)
+![MathJS](https://img.shields.io/badge/Verificaci%C3%B3n-mathjs%20%2B%20Zod-10B981)
+![Tests](https://img.shields.io/badge/Tests-85%2F85%20passing-22C55E)
 
-## Arquitectura
+---
+
+## Qué resuelve (en 30 segundos)
+
+| Problema típico al estudiar solo | Solución en RatioPrima |
+| :--- | :--- |
+| Cada facultad/cátedra usa otro orden de temas y otro apunte | **Compilador `CoursePack`:** subís tu PDF/programa, editás el índice y estudiás en tu orden exacto |
+| Fórmulas y símbolos raros (`∈, ∀, ∫, ∇, ω, jX`) nadie los explica en palabras | **FormulaStoryDecoder + Modo Cuento Visual:** desglose símbolo por símbolo, lectura hablada y analogías |
+| Las IA genéricas alucinan cuentas o regalan la respuesta sin enseñar | **Motor híbrido (`mathjs` + Gemini):** verificación simbólica/numérica exacta + Tutor Socrático paso a paso |
+| Estudiar solo en casa frustra y genera bloqueos | **Kit de Auto-Ayuda (`¿Te trabaste? Ayuda`):** protocolo SOS, 6 trampas clásicas, machete, Pomodoro y checklist |
+| Estudiar hoy y olvidarse antes del parcial | **Repaso espaciado FSRS (`ts-fsrs`)** + cola automática de repaso de errores + Sprint PC (10–100 ejercicios) |
+
+---
+
+## Catálogo incluido (Pre-Uni + Ingeniería)
+
+- **Pre-Universitario / Ingreso:** *Matemática · Ingreso Terciario UNR 2027* (`pp. 3–49`, 8 mundos, 32 misiones, 120+ preguntas y simulacros).
+- **Ciclo Básico de Ingeniería:**
+  - *Análisis Matemático I* (Límites, Derivadas con tangente viva, Integrales y Barrow)
+  - *Álgebra y Geometría Analítica* (Vectores en $\mathbb{R}^3$, producto escalar, matrices y determinantes)
+  - *Física I* (Dinámica de Newton con validación de unidades SI, Movimiento Armónico y Ondas)
+- **Ciclo Superior:** *Circuitos Eléctricos y Señales* (Números complejos `i`/`j`, impedancia $Z = R + jX$, fasores y senoidales).
+- **Tu propia cátedra:** importá PDF/foto/texto en **Materias / PDF** (`#/courses`) y exportá el `.ratioprima.json` para compartir con tu comisión.
+
+---
+
+## Arquitectura del sistema
+
+```mermaid
+flowchart LR
+  M["Material de estudio\n(PDF / Foto / Programa)"] --> I["POST /api/courses/ingest\n(Gemini Multimodal + Fallback Local)"]
+  I --> CP["CoursePack JSON\n(Validado con Zod)"]
+  CP --> UI["Mapa, Lecciones y\nFormulaStoryDecoder"]
+  CP --> VIS["ParametricVisualLab\n(plot2d · space3d · phasor · story · symbolic)"]
+  CP --> ENG["mathEngine + universityMathEngine\n(mathjs: álgebra, derivadas, complejos, SI)"]
+  ENG --> SPRINT["Sprint PC 10–100\n+ Cola de Errores + FSRS"]
+```
+
+### Estructura del repositorio
 
 ```text
 RatioPrima/
-├── server.ts                 # Servidor Express (API IA, rate limiting, helmet, Vite middleware / estáticos)
+├── server.ts                         # Express API (Gemini, /api/courses/ingest, Helmet, Rate Limit, Vite/dist)
 ├── src/
-│   ├── state/                # LearningContext (rutas hash, XP, racha, logros, integración FSRS)
+│   ├── data/
+│   │   ├── coursePackSchema.ts       # Contrato Zod de CoursePack + import/export JSON + adaptador a World[]
+│   │   ├── coursePresets.ts          # 5 cursos base (Pre-Uni, Análisis I, Álgebra, Física I, Circuitos)
+│   │   ├── curriculum.ts & worlds/   # Currículo completo UNR 2027 (pp. 3–49)
+│   │   └── selfHelpGuide.ts          # Protocolo SOS, 6 trampas clásicas, machete, Pomodoro, checklist
+│   ├── lib/
+│   │   ├── mathEngine.ts             # Motor verificable Pre-Uni (normalización AR, equivalencias, auditor local)
+│   │   ├── universityMathEngine.ts   # Derivadas simbólicas, complejos i/j, matrices/vectores, unidades SI
+│   │   ├── courseCompiler.ts         # Compilador determinístico offline + prompt multimodal Gemini
+│   │   ├── spacedRepetition.ts       # Repaso espaciado ts-fsrs
+│   │   └── cloudSync.ts / reportPdf.ts
+│   ├── state/
+│   │   ├── CourseContext.tsx         # Biblioteca multi-materia, curso activo y persistencia local
+│   │   └── LearningContext.tsx       # Rutas hash, XP, rachas, logros, FSRS y toasts
 │   ├── components/
-│   │   ├── labs/             # Escenas 3D, Mafs 2D y AiExerciseLab
-│   │   └── ...               # Vistas del currículo, práctica, simulacros, workbench y tutor
-│   ├── data/                 # Currículo UNR, anclas de memoria, ejercicios paso a paso, símbolos
-│   └── lib/                  # Gamificación, FSRS, motor de ejercicios IA, REPL y utilidades matemáticas
-├── tests/                    # Suite de tests unitarios (node:test)
-└── vite.config.ts            # Configuración de build y desarrollo con Vite + React + Tailwind
+│   │   ├── labs/                     # ParametricVisualLab, AiExerciseLab, Mafs 2D, Three.js 3D
+│   │   └── ui/                       # FormulaStoryDecoder, SelfHelpModal, DiagnosticModal, SymbolsDrawer
+│   └── views/                        # WelcomeView, CourseStudioView, MapView, LessonView, ExamView, Dashboard
+├── supabase/                         # Esquema SQL para sincronización opcional en la nube
+└── tests/                            # 85 tests unitarios con node:test
 ```
 
-## Requisitos previos
+---
 
-- **Node.js** 22+ (con soporte nativo para `node --test` sobre archivos `.ts`)
-- **npm**
+## Arranque rápido (local)
 
-## Instalación y ejecución local
+**Requisitos:** Node.js 22+ y npm.
 
-1. Instalar dependencias:
-   ```bash
-   npm install
-   ```
-2. Configurar variables de entorno copiando `.env.example` a `.env.local` (o `.env`):
-   ```bash
-   cp .env.example .env.local
-   ```
-3. Iniciar el entorno de desarrollo (backend Express + frontend Vite integrados):
-   ```bash
-   npm run dev
-   ```
+```bash
+git clone https://github.com/ExeDevCentral/RatioPrima.git
+cd RatioPrima
+npm install
+cp .env.example .env.local
+npm run dev
+```
 
-## Variables de entorno
+Abrí `http://localhost:3000`.
+> **Modo offline / sin API key:** la plataforma funciona completa sin `GEMINI_API_KEY` usando el motor matemático determinístico (`mathjs`) y el compilador local de programas/apuntes. Configurar `GEMINI_API_KEY` habilita ingesta multimodal de PDFs/fotos de pizarrón, lectura de cuaderno manuscrito y tutor IA enriquecido.
 
-| Variable | Obligatoria | Descripción |
-| --- | --- | --- |
-| `GEMINI_API_KEY` | Sí (para funciones IA) | Clave de API de Google Gemini usada por los endpoints `/api/tutor`, `/api/exercise/generate` y `/api/exercise/audit`. |
-| `PORT` | No | Puerto del servidor Express (por defecto `3000`). |
-| `NODE_ENV` | No | Entorno de ejecución (`development` o `production`). En producción sirve los assets compilados desde `dist/`. |
-| `APP_URL` | No | URL pública de despliegue de la aplicación. |
+### Variables de entorno (`.env.local`)
 
-## Scripts disponibles
+| Variable | Obligatoria | Uso |
+| :--- | :---: | :--- |
+| `GEMINI_API_KEY` | Opcional | Habilita ingesta de PDF/imágenes, auditoría manuscrita y tutor IA en `server.ts`. |
+| `GEMINI_MODEL` | Opcional | Modelo Gemini (default: `gemini-3.5-flash-lite`). |
+| `PORT` | Opcional | Puerto HTTP del servidor Express (default: `3000`). |
+| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` | Opcional | Sincronización cloud de progreso multi-dispositivo. |
 
-| Comando | Descripción |
-| --- | --- |
-| `npm run dev` | Inicia el servidor de desarrollo (`tsx server.ts`) con Vite integrado. |
-| `npm run build` | Compila el frontend para producción en `dist/`. |
-| `npm start` | Ejecuta `server.ts` con Node. |
-| `npm run preview` | Previsualiza el build estático con Vite. |
-| `npm test` | Ejecuta toda la suite de tests unitarios (`node --test tests/*.test.ts`). |
-| `npm run lint` | Verifica tipos TypeScript sin emitir archivos (`tsc --noEmit`). |
-| `npm run verify` | Corre la verificación completa: `npm test && npm run lint && npm run build`. |
-| `npm run clean` | Elimina artefactos de compilación (`dist`, `server.js`). |
+---
 
-## Motor híbrido y ciclo FSRS
+## API Backend (`server.ts`)
 
-1. **Práctica en `AiExerciseLab`:** el alumno genera un ejercicio por tema y dificultad, completa pasos intermedios y respuesta final con vista previa KaTeX en vivo, o marca `"no sé"` para recibir guía desde cero.
-2. **Auditoría y XP:** al enviar la solución a `POST /api/exercise/audit` (con `exerciseId`), el veredicto (`correcto`, `casi`, `revisar`) otorga XP (`+30`, `+15`, `+5`), actualiza racha/meta diaria y verifica logros y subidas de nivel.
-3. **Refuerzo FSRS:** cada intento registra el repaso del ancla conceptual correspondiente (`good`, `hard` o `again`) y, si el veredicto no es `correcto`, programa además una tarjeta de refuerzo específica para ese ejercicio en el mazo `ts-fsrs`.
+| Endpoint | Método | Función |
+| :--- | :---: | :--- |
+| `/api/health` | `GET` | Estado del servidor y disponibilidad de Gemini. |
+| `/api/courses/ingest` | `POST` | Compila PDF, imagen o texto de cátedra en un `CoursePack` validado con Zod (límite `12 MB`). |
+| `/api/exercise/generate` | `POST` | Genera ejercicios verificados por tema y dificultad. |
+| `/api/exercise/audit` | `POST` | Audita pasos y respuesta final (teclado o foto de cuaderno) contra solución autoritativa. |
+| `/api/tutor` | `POST` | Tutor Socrático exclusivo de matemática (con calculadora segura y barrera de dominio). |
+
+---
+
+## Scripts y verificación
+
+```bash
+npm run dev       # Servidor Express + Vite HMR en :3000
+npm test          # 85 tests unitarios (node --test tests/*.test.ts)
+npm run lint      # Chequeo estricto de tipos (tsc --noEmit)
+npm run build     # Build de producción con code-splitting (dist/)
+npm run verify    # Pipeline completo: test + lint + build
+```
+
+### Atajos de teclado en PC
+- `Ctrl + K` — Paleta de búsqueda global (temas, símbolos, diccionario)
+- `Enter` — Avanzar de paso / auditar / siguiente ejercicio en Sprint
+- `Alt + H` — Pista del paso actual
+- `Alt + K` — Marcar `"No sé"` y enviar a la cola de repaso de errores
+- `Alt + N` — Nuevo ejercicio verificado en `0 ms`
+- `Alt + →` / `Alt + ←` — Navegar unidades respetando el orden del cuadernillo
+
+---
+
+## Despliegue con Docker
+
+```bash
+docker build -t ratioprima .
+docker run -p 3000:3000 --env-file .env.local ratioprima
+```
