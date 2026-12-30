@@ -1984,25 +1984,22 @@ export default function Math3DScene({
             ) : null}
 
             {storyOpen ? (
-              <div className="focus-story-dock">
-                <FormulaStoryDecoder
-                  title={activeSt?.title ?? meta.title}
-                  tokens={
-                    activeSt?.symbolBreakdown && activeSt.symbolBreakdown.length > 0
-                      ? activeSt.symbolBreakdown
-                      : topicSymbols.slice(0, 6).map((sym) => ({
-                          symbol: sym.token,
-                          reads: sym.reads,
-                          meaning: sym.simple,
-                          story: sym.example ? `Ejemplo: ${sym.example}` : undefined
-                        }))
-                  }
-                  howToRead={activeSt?.howToRead}
-                  howToLearn={activeSt?.howToLearn}
-                  autoPlay
-                  onClose={() => setStoryOpen(false)}
-                />
-              </div>
+              <FormulaStoryDecoder
+                title={activeSt?.title ?? meta.title}
+                tokens={
+                  activeSt?.symbolBreakdown && activeSt.symbolBreakdown.length > 0
+                    ? activeSt.symbolBreakdown
+                    : topicSymbols.slice(0, 6).map((sym) => ({
+                        symbol: sym.token,
+                        reads: sym.reads,
+                        meaning: sym.simple,
+                        story: sym.example ? `Ejemplo: ${sym.example}` : undefined
+                      }))
+                }
+                howToRead={activeSt?.howToRead}
+                howToLearn={activeSt?.howToLearn}
+                onClose={() => setStoryOpen(false)}
+              />
             ) : null}
 
             <div className="focus-bottom-caption">
@@ -2037,7 +2034,7 @@ export default function Math3DScene({
                     }}
                   >
                     <KaTeXInline math={activeSt?.formula ?? (activeFormula ?? liveFormula.masterLatex)} />
-                    <span className="focus-formula-decode-hint">{storyOpen ? '✕' : '▶ traducir'}</span>
+                    <span className="focus-formula-decode-hint">{storyOpen ? '✕' : '¿Cómo se lee?'}</span>
                   </button>
                   <span className="focus-caption-text">
                     <em className="focus-why-tag">Por qué:</em> {activeSt?.kidText ?? meta.plainSummary}
@@ -2088,7 +2085,7 @@ export default function Math3DScene({
                     setStoryOpen((v) => !v);
                   }}
                 >
-                  {storyOpen ? 'Cerrar cuento' : '▶ Traducir cuento'}
+                  {storyOpen ? 'Cerrar lectura' : '¿Cómo se lee?'}
                 </button>
                 <button
                   type="button"
