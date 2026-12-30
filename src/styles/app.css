@@ -5620,3 +5620,92 @@ html[data-theme="paper"] .rt-code {
     grid-template-columns: 1fr;
   }
 }
+
+/* === Barra de entrenamiento rápido en PC (10/25/50/100) + orden del cuadernillo === */
+.ai-ex-sprint-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.ai-ex-sprint-left,
+.ai-ex-sprint-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ai-ex-sprint-count {
+  font-size: 0.84rem;
+}
+
+.ai-ex-sprint-track {
+  width: 96px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.ai-ex-sprint-track span {
+  display: block;
+  height: 100%;
+  background: #22d3ee;
+  border-radius: inherit;
+  transition: width 220ms ease;
+}
+
+.ai-ex-target-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.ai-ex-target-btn,
+.ai-ex-order-btn,
+.ai-ex-retry-btn {
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ai-ex-target-btn.active,
+.ai-ex-order-btn.active {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.16);
+  color: var(--accent, #22d3ee);
+}
+
+.ai-ex-retry-btn {
+  border-color: rgba(251, 191, 36, 0.5);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fbbf24;
+}
+
+[data-theme='paper'] .ai-ex-retry-btn {
+  color: #b45309;
+}
+
+.ai-ex-advance-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.38);
+  font-size: 0.88rem;
+}

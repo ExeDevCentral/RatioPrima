@@ -131,6 +131,11 @@ export default function AiExerciseLab({
   const [stats, setStats] = useState<AiExerciseSessionStats>(() => loadAiExerciseStats());
   const [handwritingPhoto, setHandwritingPhoto] = useState<HandwritingPhoto | null>(null);
   const [processingPhoto, setProcessingPhoto] = useState(false);
+  const [sessionTarget, setSessionTarget] = useState<10 | 25 | 50 | 100>(25);
+  const [sessionDone, setSessionDone] = useState(0);
+  const [topicCorrectStreak, setTopicCorrectStreak] = useState(0);
+  const [workbookOrder, setWorkbookOrder] = useState(true);
+  const [retryQueue, setRetryQueue] = useState<GeneratedExercise[]>([]);
 
   const fieldRefs = useRef<Array<HTMLInputElement | null>>([]);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
@@ -279,6 +284,17 @@ export default function AiExerciseLab({
         saveAiExerciseStats(next);
         return next;
       });
+      setSessionDone((n) => n + 1);
+      const passed = data.audit.verdict === 'correcto' || data.audit.score >= 85;
+      if (passed) {
+        setTopicCorrectStreak((s) => s + 1);
+        setRetryQueue((q) => q.filter((item) => item.id !== exercise.id));
+      } else {
+        setTopicCorrectStreak(0);
+        setRetryQueue((q) =>
+          q.some((item) => item.id === exercise.id) ? q : [...q.slice(-14), exercise]
+        );
+      }
       window.setTimeout(() => {
         nextBtnRef.current?.focus({ preventScroll: false });
       }, 80);
@@ -289,7 +305,37 @@ export default function AiExerciseLab({
     }
   }, [exercise, auditing, finalAnswer, userSteps, handwritingPhoto, blueprint.label, recordAiExerciseAttempt]);
 
-  // Global keyboard shortcuts inside this view (Alt+N nuevo, Alt+H pista)
+  const stepWorkbookTopic = useCallback(
+    (delta: 1 | -1) => {
+      if (!allowTopicPick) return;
+      const idx = EXERCISE_TOPIC_ORDER.indexOf(currentTopic);
+      const nextIdx = (idx + delta + EXERCISE_TOPIC_ORDER.length) % EXERCISE_TOPIC_ORDER.length;
+      const nextTopic = EXERCISE_TOPIC_ORDER[nextIdx];
+      setSelectedTopic(nextTopic);
+      setTopicCorrectStreak(0);
+      onTopicChange?.(nextTopic);
+    },
+    [allowTopicPick, currentTopic, onTopicChange]
+  );
+
+  const loadRetryExercise = useCallback(() => {
+    if (retryQueue.length === 0) return;
+    const [nextRetry, ...rest] = retryQueue;
+    setRetryQueue(rest);
+    setExercise(nextRetry);
+    setUserSteps(nextRetry.steps.map(() => ''));
+    setFinalAnswer('');
+    setAudit(null);
+    setLastAwardedXp(null);
+    setErrorMsg(null);
+    setOpenHints({});
+    setActiveField(0);
+    window.setTimeout(() => {
+      fieldRefs.current[0]?.focus({ preventScroll: false });
+    }, 50);
+  }, [retryQueue]);
+
+  // Global keyboard shortcuts inside this view (Enter tras auditar -> siguiente, Alt+N nuevo, Alt+H pista, Alt+K no sé, Alt+←/→ tema)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && (e.key === 'n' || e.key === 'N')) {
@@ -300,11 +346,34 @@ export default function AiExerciseLab({
           e.preventDefault();
           setOpenHints((prev) => ({ ...prev, [activeField]: !prev[activeField] }));
         }
+      } else if (e.altKey && (e.key === 'k' || e.key === 'K')) {
+        if (exercise && activeField >= 0 && activeField < exercise.steps.length) {
+          e.preventDefault();
+          setUserSteps((prev) => prev.map((v, i) => (i === activeField ? 'no sé' : v)));
+          setOpenHints((prev) => ({ ...prev, [activeField]: true }));
+        }
+      } else if (e.altKey && e.key === 'ArrowRight' && allowTopicPick) {
+        e.preventDefault();
+        stepWorkbookTopic(1);
+      } else if (e.altKey && e.key === 'ArrowLeft' && allowTopicPick) {
+        e.preventDefault();
+        stepWorkbookTopic(-1);
+      } else if (
+        e.key === 'Enter' &&
+        audit &&
+        !generating &&
+        !auditing &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA' &&
+        document.activeElement?.tagName !== 'SELECT'
+      ) {
+        e.preventDefault();
+        void generateExercise();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [exercise, activeField, generating, generateExercise]);
+  }, [exercise, activeField, generating, auditing, audit, allowTopicPick, generateExercise, stepWorkbookTopic]);
 
   const handleFieldKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, idx: number) => {
     if (!exercise) return;
@@ -381,12 +450,20 @@ export default function AiExerciseLab({
     audit?.stepFeedback.find((f) => f.stepIndex === idx) ?? null;
 
   const accuracy = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
+  const sessionPercent = Math.min(100, Math.round((sessionDone / sessionTarget) * 100));
+  const topicIdx = EXERCISE_TOPIC_ORDER.indexOf(currentTopic);
+  const nextTopicKey =
+    topicIdx >= 0 && topicIdx < EXERCISE_TOPIC_ORDER.length - 1
+      ? EXERCISE_TOPIC_ORDER[topicIdx + 1]
+      : null;
 
   return (
     <div className={`ai-ex-root ${compact ? 'is-compact' : 'is-wide'}`}>
       <div className="ai-ex-head">
         <div className="ai-ex-topic-meta">
-          <span className="ai-ex-pages">{blueprint.pages}</span>
+          <span className="ai-ex-pages">
+            Cuadernillo {topicIdx + 1}/{EXERCISE_TOPIC_ORDER.length} · {blueprint.pages}
+          </span>
           {!allowTopicPick ? <strong>{blueprint.label}</strong> : null}
         </div>
         {stats.total > 0 ? (
@@ -397,6 +474,67 @@ export default function AiExerciseLab({
           </div>
         ) : null}
       </div>
+
+      {/* Barra de sesión rápida en PC (10 / 25 / 50 / 100) + orden del cuadernillo */}
+      <div className="ai-ex-sprint-bar">
+        <div className="ai-ex-sprint-left">
+          <span className="ai-ex-sprint-count">
+            Sesión: <strong>{sessionDone}/{sessionTarget}</strong>
+          </span>
+          <div className="ai-ex-sprint-track" aria-hidden="true">
+            <span style={{ width: `${sessionPercent}%` }} />
+          </div>
+          <div className="ai-ex-target-group" role="group" aria-label="Meta de ejercicios">
+            {([10, 25, 50, 100] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`ai-ex-target-btn ${sessionTarget === t ? 'active' : ''}`}
+                onClick={() => setSessionTarget(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="ai-ex-sprint-right">
+          {retryQueue.length > 0 ? (
+            <button
+              type="button"
+              className="ai-ex-retry-btn"
+              onClick={loadRetryExercise}
+              title="Volver a resolver ejercicios donde tuviste dudas o errores"
+            >
+              Repasar errores ({retryQueue.length})
+            </button>
+          ) : null}
+          {allowTopicPick ? (
+            <button
+              type="button"
+              className={`ai-ex-order-btn ${workbookOrder ? 'active' : ''}`}
+              onClick={() => setWorkbookOrder((v) => !v)}
+              title="Sugiere avanzar al próximo tema del cuadernillo cada 3 aciertos seguidos"
+            >
+              {workbookOrder ? 'Orden cuadernillo: Sí' : 'Orden cuadernillo: Libre'}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {allowTopicPick && workbookOrder && topicCorrectStreak >= 3 && nextTopicKey ? (
+        <div className="ai-ex-advance-banner">
+          <span>
+            ¡Llevás <strong>{topicCorrectStreak} aciertos seguidos</strong> en {blueprint.label}! Podés seguir practicando o avanzar al siguiente tema del cuadernillo.
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => stepWorkbookTopic(1)}
+          >
+            Ir a {TOPIC_EXERCISE_BLUEPRINTS[nextTopicKey].label} →
+          </button>
+        </div>
+      ) : null}
 
       {allowTopicPick ? (
         <label className="ai-ex-topic-picker">
