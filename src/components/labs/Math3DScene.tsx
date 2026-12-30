@@ -1931,6 +1931,28 @@ export default function Math3DScene({
                         <KaTeXInline math={st.formula} />
                       </div>
                       <p>{st.kidText}</p>
+                      {st.howToRead ? (
+                        <div className="focus-why-read">
+                          <span className="focus-why-sublabel">Cómo se lee</span>
+                          <span>{st.howToRead}</span>
+                        </div>
+                      ) : null}
+                      {st.symbolBreakdown && st.symbolBreakdown.length > 0 ? (
+                        <ul className="focus-why-breakdown">
+                          {st.symbolBreakdown.map((tok) => (
+                            <li key={tok.symbol}>
+                              <code>{tok.symbol}</code>
+                              <span>{tok.meaning}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {st.howToLearn ? (
+                        <div className="focus-why-learn">
+                          <span className="focus-why-sublabel">Cómo aprenderlo</span>
+                          <span>{st.howToLearn}</span>
+                        </div>
+                      ) : null}
                     </button>
                   ))}
                 </div>
@@ -1985,6 +2007,11 @@ export default function Math3DScene({
                   </span>
                   <span className="focus-caption-text">
                     <em className="focus-why-tag">Por qué:</em> {activeSt?.kidText ?? meta.plainSummary}
+                    {activeSt?.howToRead ? (
+                      <span className="focus-caption-read">
+                        <em className="focus-read-tag">Se lee:</em> {activeSt.howToRead}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 {topicSymbols.length > 0 ? (

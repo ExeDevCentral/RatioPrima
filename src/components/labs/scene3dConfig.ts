@@ -11,12 +11,23 @@ export type Scene3DKind =
   | 'planes3d'
   | 'wave3d';
 
+export interface SceneFormulaToken {
+  symbol: string;
+  meaning: string;
+}
+
 export interface SceneBuildStep {
   title: string;
   kidText: string;
   formula: string;
   focusBadge: string;
   laserColor: string;
+  /** Cómo se lee la fórmula en voz alta en español cotidiano. */
+  howToRead?: string;
+  /** Traducción pieza por pieza de los símbolos de esta fórmula. */
+  symbolBreakdown?: SceneFormulaToken[];
+  /** Truco corto o ejemplo concreto para memorizarla sin esfuerzo. */
+  howToLearn?: string;
 }
 
 /**
@@ -64,28 +75,66 @@ export const SCENE_BUILD_STEPS: Partial<Record<Scene3DKind, SceneBuildStep[]>> =
       kidText: 'ℕ son los de contar con los dedos: 1, 2, 3, 4… Cuando agregamos el 0 nace ℕ₀ = {0, 1, 2, 3…}.',
       formula: '\\textcolor{#2dd4bf}{\\mathbb{N}} = \\{1, 2, 3, \\dots\\} \\subset \\textcolor{#6ee7b7}{\\mathbb{N}_0} = \\{0, 1, 2, \\dots\\}',
       focusBadge: 'Contar',
-      laserColor: '#2dd4bf'
+      laserColor: '#2dd4bf',
+      howToRead:
+        '«Los naturales (1, 2, 3…) están adentro de los naturales con cero (0, 1, 2…)».',
+      symbolBreakdown: [
+        { symbol: 'ℕ', meaning: 'Naturales: los números para contar desde el 1.' },
+        { symbol: '{ … }', meaning: 'Llaves: significan "el conjunto formado por…".' },
+        { symbol: '⊂', meaning: '"Está incluido en" (la cajita de la izquierda entra adentro de la derecha).' },
+        { symbol: 'ℕ₀', meaning: 'Los mismos naturales, pero sumando el 0.' }
+      ],
+      howToLearn: 'Pensalo como 2 cajas: ℕ es contar manzanas (1, 2, 3…); ℕ₀ agrega "tengo 0 manzanas".'
     },
     {
       title: 'Anillo 2 (Cian): ℤ Enteros',
       kidText: 'Metemos al 0 y a los negativos (-1, -2, -3...), como pisos del subsuelo o temperatura bajo cero.',
       formula: '\\mathbb{N} \\subset \\textcolor{#38bdf8}{\\mathbb{Z}} = \\{\\dots, -2, -1, 0, 1, 2, \\dots\\}',
       focusBadge: 'Restas y deudas',
-      laserColor: '#38bdf8'
+      laserColor: '#38bdf8',
+      howToRead:
+        '«Los naturales están adentro de los enteros ℤ, que son los negativos, el cero y los positivos sin decimales».',
+      symbolBreakdown: [
+        { symbol: '⊂', meaning: 'Todo número natural también es entero.' },
+        { symbol: 'ℤ', meaning: 'Enteros (del alemán Zahl, "número"): sin coma ni fracción.' },
+        { symbol: '…', meaning: 'Sigue hasta el infinito para los dos lados.' }
+      ],
+      howToLearn: 'Recordá ℤ como un ascensor: pisos positivos arriba, planta baja (0) y subsuelos (-1, -2…).'
     },
     {
       title: 'Anillo 3 (Violeta): ℚ Racionales',
       kidText: 'Sumamos las fracciones y decimales (1/2, 0,75) para poder partir una pizza en pedazos.',
       formula: '\\mathbb{Z} \\subset \\textcolor{#c084fc}{\\mathbb{Q}} = \\left\\{\\dfrac{p}{q}\\;\\middle|\\; p,q\\in\\mathbb{Z},\\; q\\neq 0\\right\\}',
       focusBadge: 'Fracciones',
-      laserColor: '#c084fc'
+      laserColor: '#c084fc',
+      howToRead:
+        '«Los enteros están adentro de ℚ, que es el conjunto de todas las fracciones p dividido q, tal que p y q son enteros y el de abajo (q) no es cero».',
+      symbolBreakdown: [
+        { symbol: 'ℤ ⊂ ℚ', meaning: 'Todo entero también es fracción (ej: 3 = 3/1).' },
+        { symbol: 'ℚ', meaning: 'Racionales (de "Quotient" / cociente = división).' },
+        { symbol: '{ p/q | … }', meaning: 'La barra vertical "|" se lee "tal que" y pone las reglas.' },
+        { symbol: 'p, q ∈ ℤ', meaning: '"p y q pertenecen a los enteros" (arriba y abajo van enteros).' },
+        { symbol: 'q ≠ 0', meaning: 'El denominador (el de abajo) NUNCA puede ser 0.' }
+      ],
+      howToLearn:
+        'Traducilo siempre en 3 palabras: "Fracción de enteros, abajo ≠ 0". Probá con ejemplos: 1/2, -3/4 y 5 (= 5/1) entran; 4/0 NO existe.'
     },
     {
       title: 'Anillo 4 (Dorado): ℝ Reales + Distancia',
       kidText: 'Completamos con números infinitos como π y √2. La V rosa muestra la distancia |x - c|.',
       formula: '\\textcolor{#ff6b6b}{|x - c|} \\le r \\iff \\textcolor{#2dd4bf}{c - r \\le x \\le c + r}',
       focusBadge: 'Reales y distancia',
-      laserColor: '#fbbf24'
+      laserColor: '#fbbf24',
+      howToRead:
+        '«La distancia de x hasta el centro c es menor o igual que r, si y solo si x queda entre c - r y c + r».',
+      symbolBreakdown: [
+        { symbol: '|x - c|', meaning: 'Módulo: distancia sin signo entre x y el centro c.' },
+        { symbol: '≤', meaning: '"Menor o igual que" (incluye el borde).' },
+        { symbol: '⟺', meaning: '"Si y solo si": decir lo de la izquierda es exactamente igual a decir lo de la derecha.' },
+        { symbol: 'c - r ≤ x ≤ c + r', meaning: 'x está atrapado en el intervalo desde c - r hasta c + r.' }
+      ],
+      howToLearn:
+        'Pensalo como una cuerda de largo r atada al centro c: podés caminar r pasos a la izquierda (c - r) o r pasos a la derecha (c + r).'
     }
   ],
   powers3d: [

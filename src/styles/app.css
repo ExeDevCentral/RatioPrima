@@ -4515,3 +4515,76 @@ html[data-theme="paper"] .rt-code {
   }
 }
 
+
+
+/* === Traducción hablada y desglose símbolo por símbolo en pasos 3D === */
+.focus-caption-read {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--ink-soft, #cbd5e1);
+  line-height: 1.4;
+}
+
+.focus-read-tag {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--accent, #22d3ee);
+  margin-right: 4px;
+}
+
+.focus-why-read,
+.focus-why-learn {
+  margin-top: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.focus-why-learn {
+  background: rgba(251, 191, 36, 0.08);
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+.focus-why-sublabel {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.focus-why-breakdown {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.focus-why-breakdown li {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 0.78rem;
+  line-height: 1.38;
+}
+
+.focus-why-breakdown code {
+  flex-shrink: 0;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--ink, inherit);
+}
